@@ -71,7 +71,8 @@
                         id="colorWheel"
                         width="320"
                         height="320"
-                        aria-label="Interactive HSV color wheel. Select a hue and saturation."
+                        aria-label="Interactive HSV color wheel. Left and right arrows adjust hue; up and down arrows adjust saturation."
+                        aria-roledescription="2D color wheel"
                         role="slider"
                         tabindex="0"
                         aria-valuemin="0"
@@ -206,11 +207,11 @@
             </div>
         </section>
 
-        <!-- INDEXED 256-COLOR PALETTE (IMAGE MODE) -->
+        <!-- INDEXED PALETTE (IMAGE MODE) -->
         <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
             <div class="section-heading indexed-heading">
                 <div>
-                    <h2>Indexed 256-color palette</h2>
+                    <h2 id="indexedPaletteTitle">Indexed palette</h2>
                     <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
                 </div>
 
@@ -220,7 +221,7 @@
             </div>
 
             <article class="harmony-card indexed-card">
-                <div class="indexed-palette-grid" id="indexedPaletteGrid" role="list" aria-label="256 indexed colors"></div>
+                <div class="indexed-palette-grid" id="indexedPaletteGrid" role="list" aria-label="Indexed colors"></div>
             </article>
         </section>
 
