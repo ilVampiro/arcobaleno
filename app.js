@@ -41,6 +41,7 @@ const elements = {
     clearImageBtn: document.getElementById("clearImageBtn"),
 
     indexedPaletteSection: document.getElementById("indexedPaletteSection"),
+    indexedPaletteTitle: document.getElementById("indexedPaletteTitle"),
     indexedPaletteMeta: document.getElementById("indexedPaletteMeta"),
     indexedPaletteGrid: document.getElementById("indexedPaletteGrid"),
     exportPalettePngBtn: document.getElementById("exportPalettePngBtn"),
@@ -572,7 +573,7 @@ imageCanvas.addEventListener("keydown", event => {
 });
 
 // ==========================================
-// 256-COLOR INDEXED PALETTE & PNG EXPORT
+// INDEXED PALETTE & PNG EXPORT
 // ==========================================
 
 function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
@@ -683,6 +684,8 @@ function renderIndexedPalette(colors) {
         return;
     }
 
+    elements.indexedPaletteTitle.textContent = `Indexed ${colors.length}-color palette`;
+    elements.indexedPaletteGrid.setAttribute("aria-label", `${colors.length} indexed colors`);
     elements.indexedPaletteMeta.textContent =
         `${colors.length} indexed colors extracted from the image. Tap any swatch to select it.`;
 
@@ -724,13 +727,14 @@ function buildPaletteExportCanvas(colors, cellSize = 32, cols = 16) {
 }
 
 async function exportIndexedPalettePng() {
-    if (indexedPaletteColors.length === 0) return;
+    const count = indexedPaletteColors.length;
+    if (count === 0) return;
 
     const exportCanvas = buildPaletteExportCanvas(indexedPaletteColors, 32, 16);
     const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
     if (!blob) return;
 
-    const fileName = "arcobaleno-256-palette.png";
+    const fileName = `arcobaleno-${count}-palette.png`;
     const file = new File([blob], fileName, { type: "image/png" });
 
     // Mobile-friendly share sheet first (Android / WebView / iOS).
@@ -738,7 +742,7 @@ async function exportIndexedPalettePng() {
         try {
             await navigator.share({
                 files: [file],
-                title: "Arcobaleno 256-color palette"
+                title: `Arcobaleno ${count}-color palette`
             });
             return;
         } catch (err) {
@@ -824,7 +828,14 @@ function updateColor(hex) {
 
     const normalizedHex = rgbToHex(rgb.r, rgb.g, rgb.b);
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-    currentHSV = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    const nextHSV = rgbToHsv(rgb.r, rgb.g, rgb.b);
+
+    // Preserve previous hue on achromatic colors so the marker doesn't jump to 0°.
+    if (nextHSV.s === 0) {
+        nextHSV.h = currentHSV.h;
+    }
+    currentHSV = nextHSV;
+
     const cmyk = rgbToCmyk(rgb.r, rgb.g, rgb.b);
 
     setInvalid(elements.hexInput, false);
