@@ -1,4 +1,3 @@
-
 import {
     hexToRgb,
     rgbToHex,
@@ -9,7 +8,7 @@ import {
     rgbToCmyk,
     cmykToRgb,
     getHarmonies,
-    getRelativeLuminance,
+    getRelativeLuminanceFromRgb,
     getContrastRatio
 } from "./color.js";
 
@@ -38,7 +37,6 @@ const elements = {
     blackContrast: document.getElementById("blackContrast")
 };
 
-// Check that the HTML contains all required elements.
 for (const [name, element] of Object.entries(elements)) {
     if (!element) {
         throw new Error(`Arcobaleno: Missing HTML element: ${name}`);
@@ -46,7 +44,7 @@ for (const [name, element] of Object.entries(elements)) {
 }
 
 // ==========================================
-// COLOR WHEEL STATE
+// COLOR WHEEL STATE (HiDPI AWARE)
 // ==========================================
 
 const wheel = elements.wheel;
@@ -56,13 +54,19 @@ if (!ctx) {
     throw new Error("Arcobaleno: Could not initialize the color wheel canvas.");
 }
 
-const wheelCenter = wheel.width / 2;
-const wheelRadius = wheelCenter - 8;
+const BASE_WHEEL_SIZE = 320;
+const DPR = Math.min(window.devicePixelRatio || 1, 3);
+const wheelSize = Math.round(BASE_WHEEL_SIZE * DPR);
 
-// Separate canvas stores the wheel without its selection marker.
+wheel.width = wheelSize;
+wheel.height = wheelSize;
+
+const wheelCenter = wheelSize / 2;
+const wheelRadius = wheelCenter - Math.round(8 * DPR);
+
 const wheelCache = document.createElement("canvas");
-wheelCache.width = wheel.width;
-wheelCache.height = wheel.height;
+wheelCache.width = wheelSize;
+wheelCache.height = wheelSize;
 
 const cacheCtx = wheelCache.getContext("2d");
 
@@ -74,6 +78,7 @@ let currentHSV = {
 
 let cachedBrightness = null;
 let wheelDragging = false;
+let brightnessScrubbing = false;
 
 // ==========================================
 // UTILITIES
@@ -81,6 +86,10 @@ let wheelDragging = false;
 
 function clamp(value, min, max) {
     return Math.min(Math.max(value, min), max);
+}
+
+function normalizeHue(degrees) {
+    return ((degrees % 360) + 360) % 360;
 }
 
 function parseValues(input, count) {
@@ -105,62 +114,48 @@ function rgbObjectToHex(rgb) {
     return rgbToHex(rgb.r, rgb.g, rgb.b);
 }
 
+function setInvalid(input, isInvalid) {
+    input.setAttribute("aria-invalid", isInvalid ? "true" : "false");
+}
+
 // ==========================================
 // COLOR WHEEL RENDERING
 // ==========================================
 
-function buildWheel() {
-    const image = cacheCtx.createImageData(
-        wheel.width,
-        wheel.height
-    );
-
+function buildWheel(brightnessValue) {
+    const image = cacheCtx.createImageData(wheelSize, wheelSize);
     const pixels = image.data;
-    const value = currentHSV.v / 100;
+    const value = clamp(brightnessValue, 0, 100) / 100;
 
-    for (let y = 0; y < wheel.height; y++) {
-        for (let x = 0; x < wheel.width; x++) {
+    for (let y = 0; y < wheelSize; y++) {
+        for (let x = 0; x < wheelSize; x++) {
             const dx = x - wheelCenter;
             const dy = y - wheelCenter;
 
             const distance = Math.sqrt(dx * dx + dy * dy);
-            const index = (y * wheel.width + x) * 4;
+            const index = (y * wheelSize + x) * 4;
 
-            // Outside the circular wheel.
             if (distance > wheelRadius) {
                 pixels[index + 3] = 0;
                 continue;
             }
 
             const saturation = distance / wheelRadius;
+            const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
 
-            const hue = (
-                Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360
-            ) % 360;
-
-            // HSV to RGB.
             const c = value * saturation;
             const h = hue / 60;
-            const xValue = c * (
-                1 - Math.abs((h % 2) - 1)
-            );
+            const xValue = c * (1 - Math.abs((h % 2) - 1));
             const m = value - c;
 
             let r, g, b;
 
-            if (h < 1) {
-                [r, g, b] = [c, xValue, 0];
-            } else if (h < 2) {
-                [r, g, b] = [xValue, c, 0];
-            } else if (h < 3) {
-                [r, g, b] = [0, c, xValue];
-            } else if (h < 4) {
-                [r, g, b] = [0, xValue, c];
-            } else if (h < 5) {
-                [r, g, b] = [xValue, 0, c];
-            } else {
-                [r, g, b] = [c, 0, xValue];
-            }
+            if (h < 1)      [r, g, b] = [c, xValue, 0];
+            else if (h < 2) [r, g, b] = [xValue, c, 0];
+            else if (h < 3) [r, g, b] = [0, c, xValue];
+            else if (h < 4) [r, g, b] = [0, xValue, c];
+            else if (h < 5) [r, g, b] = [xValue, 0, c];
+            else            [r, g, b] = [c, 0, xValue];
 
             pixels[index] = Math.round((r + m) * 255);
             pixels[index + 1] = Math.round((g + m) * 255);
@@ -170,48 +165,55 @@ function buildWheel() {
     }
 
     cacheCtx.putImageData(image, 0, 0);
-
-    cachedBrightness = currentHSV.v;
+    cachedBrightness = brightnessValue;
 }
 
 function drawWheel() {
-    // Rebuild only when brightness changes.
-    if (cachedBrightness !== currentHSV.v) {
-        buildWheel();
+    const targetBrightness = brightnessScrubbing
+        ? Math.round(currentHSV.v / 2) * 2
+        : currentHSV.v;
+
+    if (cachedBrightness !== targetBrightness) {
+        buildWheel(targetBrightness);
     }
 
-    // Draw the clean wheel.
-    ctx.clearRect(0, 0, wheel.width, wheel.height);
+    ctx.clearRect(0, 0, wheelSize, wheelSize);
     ctx.drawImage(wheelCache, 0, 0);
 
     drawWheelMarker();
+    updateWheelAria();
 }
 
 function drawWheelMarker() {
-    const angle = (
-        currentHSV.h - 90
-    ) * Math.PI / 180;
-
-    const distance = (
-        currentHSV.s / 100
-    ) * wheelRadius;
+    const angle = (currentHSV.h - 90) * Math.PI / 180;
+    const distance = (currentHSV.s / 100) * wheelRadius;
 
     const x = wheelCenter + Math.cos(angle) * distance;
     const y = wheelCenter + Math.sin(angle) * distance;
 
-    // Outer white ring.
     ctx.beginPath();
-    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.arc(x, y, 9 * DPR, 0, Math.PI * 2);
     ctx.strokeStyle = "#FFFFFF";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3 * DPR;
     ctx.stroke();
 
-    // Inner dark ring.
     ctx.beginPath();
-    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.arc(x, y, 5 * DPR, 0, Math.PI * 2);
     ctx.strokeStyle = "#17191f";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 * DPR;
     ctx.stroke();
+}
+
+function updateWheelAria() {
+    const h = Math.round(normalizeHue(currentHSV.h));
+    const s = Math.round(currentHSV.s);
+    const v = Math.round(currentHSV.v);
+
+    wheel.setAttribute("aria-valuenow", String(h));
+    wheel.setAttribute(
+        "aria-valuetext",
+        `${h} degrees hue, ${s}% saturation, ${v}% value`
+    );
 }
 
 // ==========================================
@@ -220,9 +222,10 @@ function drawWheelMarker() {
 
 function selectWheelPosition(event) {
     const rect = wheel.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
 
-    const scaleX = wheel.width / rect.width;
-    const scaleY = wheel.height / rect.height;
+    const scaleX = wheelSize / rect.width;
+    const scaleY = wheelSize / rect.height;
 
     const x = (event.clientX - rect.left) * scaleX;
     const y = (event.clientY - rect.top) * scaleY;
@@ -230,36 +233,19 @@ function selectWheelPosition(event) {
     const dx = x - wheelCenter;
     const dy = y - wheelCenter;
 
-    const distance = Math.sqrt(dx * dx + dy * dy);
+    const rawDistance = Math.sqrt(dx * dx + dy * dy);
+    const distance = clamp(rawDistance, 0, wheelRadius);
 
-    // Ignore clicks outside the wheel.
-    if (distance > wheelRadius) {
-        return;
-    }
+    currentHSV.s = clamp((distance / wheelRadius) * 100, 0, 100);
+    currentHSV.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
 
-    currentHSV.s = clamp(
-        distance / wheelRadius * 100,
-        0,
-        100
-    );
-
-    currentHSV.h = (
-        Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360
-    ) % 360;
-
-    const rgb = hsvToRgb(
-        currentHSV.h,
-        currentHSV.s,
-        currentHSV.v
-    );
-
+    const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
     updateColor(rgbObjectToHex(rgb));
 }
 
 wheel.addEventListener("pointerdown", event => {
     wheelDragging = true;
     wheel.setPointerCapture(event.pointerId);
-
     selectWheelPosition(event);
 });
 
@@ -269,46 +255,34 @@ wheel.addEventListener("pointermove", event => {
     }
 });
 
-wheel.addEventListener("pointerup", () => {
+const stopWheelDrag = () => {
+    if (!wheelDragging) return;
     wheelDragging = false;
-});
+    drawWheel();
+};
 
-wheel.addEventListener("pointercancel", () => {
-    wheelDragging = false;
-});
+wheel.addEventListener("pointerup", stopWheelDrag);
+wheel.addEventListener("pointercancel", stopWheelDrag);
 
 wheel.addEventListener("keydown", event => {
     const hueStep = event.shiftKey ? 10 : 1;
     const saturationStep = 1;
 
     if (event.key === "ArrowRight") {
-        currentHSV.h += hueStep;
+        currentHSV.h = normalizeHue(currentHSV.h + hueStep);
     } else if (event.key === "ArrowLeft") {
-        currentHSV.h -= hueStep;
+        currentHSV.h = normalizeHue(currentHSV.h - hueStep);
     } else if (event.key === "ArrowUp") {
-        currentHSV.s = clamp(
-            currentHSV.s + saturationStep,
-            0,
-            100
-        );
+        currentHSV.s = clamp(currentHSV.s + saturationStep, 0, 100);
     } else if (event.key === "ArrowDown") {
-        currentHSV.s = clamp(
-            currentHSV.s - saturationStep,
-            0,
-            100
-        );
+        currentHSV.s = clamp(currentHSV.s - saturationStep, 0, 100);
     } else {
         return;
     }
 
     event.preventDefault();
 
-    const rgb = hsvToRgb(
-        currentHSV.h,
-        currentHSV.s,
-        currentHSV.v
-    );
-
+    const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
     updateColor(rgbObjectToHex(rgb));
 });
 
@@ -332,13 +306,8 @@ function renderPalette(elementId, colors) {
         swatch.className = "palette-swatch";
         swatch.type = "button";
         swatch.style.backgroundColor = color;
-
         swatch.title = `${color} — Click to select`;
-
-        swatch.setAttribute(
-            "aria-label",
-            `Select ${color}, color ${index + 1}`
-        );
+        swatch.setAttribute("aria-label", `Select ${color}, color ${index + 1}`);
 
         swatch.addEventListener("click", () => {
             updateColor(color);
@@ -362,20 +331,14 @@ function updateHarmonies(hex) {
 // COLOR ANALYSIS
 // ==========================================
 
-function updateAnalysis(hex) {
-    const luminance = getRelativeLuminance(hex);
-
+function updateAnalysis(rgb, hex) {
+    const luminance = getRelativeLuminanceFromRgb(rgb);
     const whiteRatio = getContrastRatio(hex, "#FFFFFF");
     const blackRatio = getContrastRatio(hex, "#000000");
 
-    elements.luminanceValue.textContent =
-        luminance.toFixed(4);
-
-    elements.whiteContrast.textContent =
-        `${whiteRatio.toFixed(2)}:1`;
-
-    elements.blackContrast.textContent =
-        `${blackRatio.toFixed(2)}:1`;
+    elements.luminanceValue.textContent = luminance.toFixed(4);
+    elements.whiteContrast.textContent = `${whiteRatio.toFixed(2)}:1`;
+    elements.blackContrast.textContent = `${blackRatio.toFixed(2)}:1`;
 }
 
 // ==========================================
@@ -384,60 +347,31 @@ function updateAnalysis(hex) {
 
 function updateColor(hex) {
     const rgb = hexToRgb(hex);
+    if (!rgb) return false;
 
-    if (!rgb) {
-        return false;
-    }
+    const normalizedHex = rgbToHex(rgb.r, rgb.g, rgb.b);
+    const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    currentHSV = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    const cmyk = rgbToCmyk(rgb.r, rgb.g, rgb.b);
 
-    const normalizedHex = rgbToHex(
-        rgb.r,
-        rgb.g,
-        rgb.b
-    );
+    setInvalid(elements.hexInput, false);
+    setInvalid(elements.rgbInput, false);
+    setInvalid(elements.hslInput, false);
+    setInvalid(elements.hsvInput, false);
+    setInvalid(elements.cmykInput, false);
 
-    const hsl = rgbToHsl(
-        rgb.r,
-        rgb.g,
-        rgb.b
-    );
-
-    currentHSV = rgbToHsv(
-        rgb.r,
-        rgb.g,
-        rgb.b
-    );
-
-    const cmyk = rgbToCmyk(
-        rgb.r,
-        rgb.g,
-        rgb.b
-    );
-
-    // HEX
     elements.hexInput.value = normalizedHex;
-
-    // RGB
-    elements.rgbInput.value = [
-        rgb.r,
-        rgb.g,
-        rgb.b
-    ].join(", ");
-
-    // HSL
+    elements.rgbInput.value = [rgb.r, rgb.g, rgb.b].join(", ");
     elements.hslInput.value = [
         Math.round(hsl.h),
         Math.round(hsl.s),
         Math.round(hsl.l)
     ].join(", ");
-
-    // HSV
     elements.hsvInput.value = [
         Math.round(currentHSV.h),
         Math.round(currentHSV.s),
         Math.round(currentHSV.v)
     ].join(", ");
-
-    // CMYK
     elements.cmykInput.value = [
         Math.round(cmyk.c),
         Math.round(cmyk.m),
@@ -445,20 +379,17 @@ function updateColor(hex) {
         Math.round(cmyk.k)
     ].join(", ");
 
-    // Preview
     elements.colorPicker.value = normalizedHex;
     elements.colorPreview.style.backgroundColor = normalizedHex;
     elements.currentHex.textContent = normalizedHex;
 
-    // Brightness
-    elements.brightnessSlider.value = Math.round(currentHSV.v);
-    elements.brightnessValue.textContent =
-        `${Math.round(currentHSV.v)}%`;
+    const roundedV = Math.round(currentHSV.v);
+    elements.brightnessSlider.value = roundedV;
+    elements.brightnessValue.textContent = `${roundedV}%`;
 
-    // Other tools
     drawWheel();
     updateHarmonies(normalizedHex);
-    updateAnalysis(normalizedHex);
+    updateAnalysis(rgb, normalizedHex);
 
     return true;
 }
@@ -467,99 +398,80 @@ function updateColor(hex) {
 // INPUT EVENT LISTENERS
 // ==========================================
 
-// HEX
 elements.hexInput.addEventListener("change", event => {
     let value = event.target.value.trim();
-
-    if (!value.startsWith("#")) {
-        value = "#" + value;
-    }
+    if (!value.startsWith("#")) value = "#" + value;
 
     if (!updateColor(value)) {
+        setInvalid(elements.hexInput, true);
         updateColor(elements.colorPicker.value);
     }
 });
 
-// Native color picker
 elements.colorPicker.addEventListener("input", event => {
     updateColor(event.target.value);
 });
 
-// RGB
 elements.rgbInput.addEventListener("change", event => {
     const values = parseValues(event.target.value, 3);
-
     if (!values || values.some(v => v < 0 || v > 255)) {
+        setInvalid(elements.rgbInput, true);
         updateColor(elements.colorPicker.value);
         return;
     }
-
     updateColor(rgbToHex(...values));
 });
 
-// HSL
 elements.hslInput.addEventListener("change", event => {
     const values = parseValues(event.target.value, 3);
-
     if (
         !values ||
         values[0] < 0 || values[0] > 360 ||
         values[1] < 0 || values[1] > 100 ||
         values[2] < 0 || values[2] > 100
     ) {
+        setInvalid(elements.hslInput, true);
         updateColor(elements.colorPicker.value);
         return;
     }
-
-    const rgb = hslToRgb(...values);
-
-    updateColor(rgbObjectToHex(rgb));
+    updateColor(rgbObjectToHex(hslToRgb(...values)));
 });
 
-// HSV
 elements.hsvInput.addEventListener("change", event => {
     const values = parseValues(event.target.value, 3);
-
     if (
         !values ||
         values[0] < 0 || values[0] > 360 ||
         values[1] < 0 || values[1] > 100 ||
         values[2] < 0 || values[2] > 100
     ) {
+        setInvalid(elements.hsvInput, true);
         updateColor(elements.colorPicker.value);
         return;
     }
-
-    const rgb = hsvToRgb(...values);
-
-    updateColor(rgbObjectToHex(rgb));
+    updateColor(rgbObjectToHex(hsvToRgb(...values)));
 });
 
-// CMYK
 elements.cmykInput.addEventListener("change", event => {
     const values = parseValues(event.target.value, 4);
-
     if (!values || values.some(v => v < 0 || v > 100)) {
+        setInvalid(elements.cmykInput, true);
         updateColor(elements.colorPicker.value);
         return;
     }
+    updateColor(rgbObjectToHex(cmykToRgb(...values)));
+});
 
-    const rgb = cmykToRgb(...values);
-
+elements.brightnessSlider.addEventListener("input", event => {
+    brightnessScrubbing = true;
+    currentHSV.v = clamp(Number(event.target.value), 0, 100);
+    const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
     updateColor(rgbObjectToHex(rgb));
 });
 
-// Brightness
-elements.brightnessSlider.addEventListener("input", event => {
-    currentHSV.v = Number(event.target.value);
-
-    const rgb = hsvToRgb(
-        currentHSV.h,
-        currentHSV.s,
-        currentHSV.v
-    );
-
-    updateColor(rgbObjectToHex(rgb));
+elements.brightnessSlider.addEventListener("change", () => {
+    brightnessScrubbing = false;
+    drawWheel();
 });
 
 // ==========================================
@@ -568,21 +480,15 @@ elements.brightnessSlider.addEventListener("input", event => {
 
 document.querySelectorAll("[data-copy]").forEach(button => {
     button.addEventListener("click", async () => {
-        const input = document.getElementById(
-            button.dataset.copy
-        );
-
+        const input = document.getElementById(button.dataset.copy);
         if (!input) return;
 
         try {
             await navigator.clipboard.writeText(input.value);
-
             button.textContent = "Copied!";
-
             setTimeout(() => {
                 button.textContent = "Copy";
             }, 1200);
-
         } catch (error) {
             console.error("Clipboard error:", error);
             button.textContent = "Copy failed";
@@ -595,5 +501,4 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 // ==========================================
 
 console.log("Arcobaleno Color Laboratory initialized.");
-
 updateColor(elements.colorPicker.value);
