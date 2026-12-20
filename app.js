@@ -26,6 +26,11 @@ const currentHex = document.getElementById("currentHex");
 
 const wheel = document.getElementById("colorWheel");
 const ctx = wheel.getContext("2d");
+const wheelBase = document.createElement("canvas");
+wheelBase.width = wheel.width;
+wheelBase.height = wheel.height;
+
+const wheelBaseCtx = wheelBase.getContext("2d");
 
 const brightnessSlider = document.getElementById("brightnessSlider");
 const brightnessValue = document.getElementById("brightnessValue");
@@ -115,8 +120,11 @@ function drawWheel() {
         }
     }
 
-    ctx.putImageData(image, 0, 0);
+    wheelBaseCtx.putImageData(image, 0, 0);
     wheelBrightness = currentHSV.v;
+
+    ctx.clearRect(0, 0, wheel.width, wheel.height);
+    ctx.drawImage(wheelBase, 0, 0);
 
     drawWheelMarker();
 }
@@ -146,6 +154,12 @@ function updateWheelMarker() {
         drawWheel();
         return;
     }
+
+    ctx.clearRect(0, 0, wheel.width, wheel.height);
+    ctx.drawImage(wheelBase, 0, 0);
+
+    drawWheelMarker();
+}
 
     // Redraw the cached wheel without regenerating its pixels.
     // The wheel canvas is small, so clearing and redrawing is inexpensive.
