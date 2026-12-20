@@ -206,6 +206,24 @@
             </div>
         </section>
 
+        <!-- INDEXED 256-COLOR PALETTE (IMAGE MODE) -->
+        <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
+            <div class="section-heading indexed-heading">
+                <div>
+                    <h2>Indexed 256-color palette</h2>
+                    <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
+                </div>
+
+                <button type="button" class="action-button export-button" id="exportPalettePngBtn">
+                    Export PNG
+                </button>
+            </div>
+
+            <article class="harmony-card indexed-card">
+                <div class="indexed-palette-grid" id="indexedPaletteGrid" role="list" aria-label="256 indexed colors"></div>
+            </article>
+        </section>
+
         <!-- COLOR CONVERSIONS -->
         <section class="conversion-section">
             <div class="section-heading">
