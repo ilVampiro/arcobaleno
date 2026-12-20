@@ -846,6 +846,53 @@ input[type="color"] {
     letter-spacing: -0.5px;
 }
 
+/* INDEXED 256-COLOR PALETTE */
+
+.indexed-heading {
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.export-button {
+    flex: 0 0 auto;
+    min-width: 120px;
+}
+
+.indexed-card {
+    padding: 14px;
+}
+
+.indexed-palette-grid {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 2px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--background);
+}
+
+.indexed-swatch {
+    aspect-ratio: 1;
+    width: 100%;
+    min-width: 0;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.indexed-swatch:focus-visible {
+    outline: 2px solid #FFFFFF;
+    outline-offset: -2px;
+    z-index: 2;
+}
+
+@media (max-width: 600px) {
+    .export-button {
+        width: 100%;
+    }
+}
+
 /* FOOTER */
 
 footer {
