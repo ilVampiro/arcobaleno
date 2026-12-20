@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,15 +41,6 @@
 
             <div class="color-workspace">
 
-                <div class="preview-panel">
-                    <div class="color-preview" id="colorPreview"></div>
-
-                    <div class="preview-information">
-                        <span class="eyebrow">CURRENT COLOR</span>
-                        <strong id="currentHex">#7656D6</strong>
-                    </div>
-                </div>
-
                 <div class="selector-panel">
                     <h3>Color wheel</h3>
 
@@ -66,7 +56,18 @@
                         aria-valuenow="254"
                         aria-valuetext="254 degrees hue, 60% saturation, 84% value"
                     ></canvas>
+                </div>
 
+                <div class="preview-panel">
+                    <div class="color-preview" id="colorPreview"></div>
+
+                    <div class="preview-information">
+                        <span class="eyebrow">CURRENT COLOR</span>
+                        <strong id="currentHex">#7656D6</strong>
+                    </div>
+                </div>
+
+                <div class="controls-panel">
                     <div class="brightness-control">
                         <label for="brightnessSlider">
                             Brightness
@@ -93,100 +94,6 @@
                 </div>
 
             </div>
-        </section>
-
-        <!-- COLOR CONVERSIONS -->
-        <section class="conversion-section">
-            <div class="section-heading">
-                <div>
-                    <h2>Color conversions</h2>
-                    <p>Edit any color model to update the entire laboratory.</p>
-                </div>
-            </div>
-
-            <div class="conversion-grid">
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>HEX</h3>
-                        <button class="copy-button" data-copy="hexInput">Copy</button>
-                    </div>
-                    <input
-                        id="hexInput"
-                        type="text"
-                        value="#7656D6"
-                        maxlength="7"
-                        spellcheck="false"
-                        aria-label="HEX color"
-                    >
-                </article>
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>RGB</h3>
-                        <button class="copy-button" data-copy="rgbInput">Copy</button>
-                    </div>
-                    <input
-                        id="rgbInput"
-                        type="text"
-                        value="118, 86, 214"
-                        spellcheck="false"
-                        aria-label="RGB values"
-                    >
-                    <span class="field-hint">Red, Green, Blue (0–255)</span>
-                </article>
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>HSL</h3>
-                        <button class="copy-button" data-copy="hslInput">Copy</button>
-                    </div>
-                    <input
-                        id="hslInput"
-                        type="text"
-                        value="254, 60, 59"
-                        spellcheck="false"
-                        aria-label="HSL values"
-                    >
-                    <span class="field-hint">Hue, Saturation, Lightness</span>
-                </article>
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>HSV</h3>
-                        <button class="copy-button" data-copy="hsvInput">Copy</button>
-                    </div>
-                    <input
-                        id="hsvInput"
-                        type="text"
-                        value="254, 60, 84"
-                        spellcheck="false"
-                        aria-label="HSV values"
-                    >
-                    <span class="field-hint">Hue, Saturation, Value</span>
-                </article>
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>CMYK</h3>
-                        <button class="copy-button" data-copy="cmykInput">Copy</button>
-                    </div>
-                    <input
-                        id="cmykInput"
-                        type="text"
-                        value="45, 60, 0, 16"
-                        spellcheck="false"
-                        aria-label="CMYK values"
-                    >
-                    <span class="field-hint">Cyan, Magenta, Yellow, Key</span>
-                </article>
-
-            </div>
-
-            <p class="conversion-note">
-                CMYK values use a basic mathematical RGB conversion.
-                Actual print output depends on the selected color profile.
-            </p>
         </section>
 
         <!-- COLOR HARMONIES -->
@@ -241,6 +148,110 @@
                 </article>
 
             </div>
+        </section>
+
+        <!-- COLOR CONVERSIONS -->
+        <section class="conversion-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Color conversions</h2>
+                    <p>Edit any color model to update the entire laboratory.</p>
+                </div>
+            </div>
+
+            <div class="conversion-grid">
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>HEX</h3>
+                        <button class="copy-button" data-copy="hexInput">Copy</button>
+                    </div>
+                    <input
+                        id="hexInput"
+                        type="text"
+                        value="#7656D6"
+                        maxlength="7"
+                        spellcheck="false"
+                        autocapitalize="off"
+                        autocorrect="off"
+                        aria-label="HEX color"
+                    >
+                </article>
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>RGB</h3>
+                        <button class="copy-button" data-copy="rgbInput">Copy</button>
+                    </div>
+                    <input
+                        id="rgbInput"
+                        type="text"
+                        value="118, 86, 214"
+                        spellcheck="false"
+                        autocapitalize="off"
+                        autocorrect="off"
+                        aria-label="RGB values"
+                    >
+                    <span class="field-hint">Red, Green, Blue (0–255)</span>
+                </article>
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>HSL</h3>
+                        <button class="copy-button" data-copy="hslInput">Copy</button>
+                    </div>
+                    <input
+                        id="hslInput"
+                        type="text"
+                        value="254, 60, 59"
+                        spellcheck="false"
+                        autocapitalize="off"
+                        autocorrect="off"
+                        aria-label="HSL values"
+                    >
+                    <span class="field-hint">Hue, Saturation, Lightness</span>
+                </article>
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>HSV</h3>
+                        <button class="copy-button" data-copy="hsvInput">Copy</button>
+                    </div>
+                    <input
+                        id="hsvInput"
+                        type="text"
+                        value="254, 60, 84"
+                        spellcheck="false"
+                        autocapitalize="off"
+                        autocorrect="off"
+                        aria-label="HSV values"
+                    >
+                    <span class="field-hint">Hue, Saturation, Value</span>
+                </article>
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>CMYK</h3>
+                        <button class="copy-button" data-copy="cmykInput">Copy</button>
+                    </div>
+                    <input
+                        id="cmykInput"
+                        type="text"
+                        value="45, 60, 0, 16"
+                        spellcheck="false"
+                        autocapitalize="off"
+                        autocorrect="off"
+                        aria-label="CMYK values"
+                    >
+                    <span class="field-hint">Cyan, Magenta, Yellow, Key</span>
+                </article>
+
+            </div>
+
+            <p class="conversion-note">
+                CMYK values use a basic mathematical RGB conversion.
+                Actual print output depends on the selected color profile.
+            </p>
         </section>
 
         <!-- COLOR ANALYSIS -->
