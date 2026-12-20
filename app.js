@@ -40,6 +40,11 @@ const elements = {
     chooseImageBtn: document.getElementById("chooseImageBtn"),
     clearImageBtn: document.getElementById("clearImageBtn"),
 
+    indexedPaletteSection: document.getElementById("indexedPaletteSection"),
+    indexedPaletteMeta: document.getElementById("indexedPaletteMeta"),
+    indexedPaletteGrid: document.getElementById("indexedPaletteGrid"),
+    exportPalettePngBtn: document.getElementById("exportPalettePngBtn"),
+
     brightnessControl: document.getElementById("brightnessControl"),
     brightnessSlider: document.getElementById("brightnessSlider"),
     brightnessValue: document.getElementById("brightnessValue"),
@@ -152,6 +157,7 @@ let imageLoaded = false;
 let imageDragging = false;
 let imageDrawRect = { x: 0, y: 0, width: wheelSize, height: wheelSize };
 let imageCursor = { x: 0.5, y: 0.5 }; // Normalized [0, 1] inside imageDrawRect
+let indexedPaletteColors = [];
 
 // ==========================================
 // UTILITIES
@@ -444,7 +450,6 @@ function loadLocalImage(file) {
     img.onload = () => {
         URL.revokeObjectURL(objectUrl);
 
-        // Clear cache canvas and compute aspect-fit rect
         imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
 
         const scale = Math.min(wheelSize / img.width, wheelSize / img.height);
@@ -465,6 +470,9 @@ function loadLocalImage(file) {
 
         syncBrightnessSliderState();
         sampleImageCursor();
+
+        const indexedColors = quantizeImageTo256(imageCacheCtx, imageDrawRect, 256);
+        renderIndexedPalette(indexedColors);
     };
 
     img.onerror = () => {
@@ -485,6 +493,7 @@ function clearLoadedImage() {
     elements.imageEmptyState.hidden = false;
     elements.clearImageBtn.hidden = true;
 
+    renderIndexedPalette([]);
     syncBrightnessSliderState();
 }
 
@@ -561,6 +570,194 @@ imageCanvas.addEventListener("keydown", event => {
     event.preventDefault();
     sampleImageCursor();
 });
+
+// ==========================================
+// 256-COLOR INDEXED PALETTE & PNG EXPORT
+// ==========================================
+
+function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
+    const { x, y, width, height } = rect;
+    const data = sourceCtx.getImageData(x, y, width, height).data;
+
+    // Subsample on large canvases to keep mobile quantization fast.
+    const totalPixels = width * height;
+    const stride = Math.max(1, Math.floor(Math.sqrt(totalPixels / 16000)));
+
+    const samples = [];
+    for (let py = 0; py < height; py += stride) {
+        for (let px = 0; px < width; px += stride) {
+            const idx = (py * width + px) * 4;
+            if (data[idx + 3] < 128) continue;
+            samples.push([data[idx], data[idx + 1], data[idx + 2]]);
+        }
+    }
+
+    if (samples.length === 0) return [];
+
+    // Median-cut bucketing along the widest RGB channel.
+    const boxes = [samples];
+
+    while (boxes.length < maxColors) {
+        let splitIndex = -1;
+        let maxRange = -1;
+        let splitChannel = 0;
+
+        for (let i = 0; i < boxes.length; i++) {
+            const box = boxes[i];
+            if (box.length < 2) continue;
+
+            let rMin = 255, rMax = 0;
+            let gMin = 255, gMax = 0;
+            let bMin = 255, bMax = 0;
+
+            for (let j = 0; j < box.length; j++) {
+                const p = box[j];
+                if (p[0] < rMin) rMin = p[0];
+                if (p[0] > rMax) rMax = p[0];
+                if (p[1] < gMin) gMin = p[1];
+                if (p[1] > gMax) gMax = p[1];
+                if (p[2] < bMin) bMin = p[2];
+                if (p[2] > bMax) bMax = p[2];
+            }
+
+            const rRange = rMax - rMin;
+            const gRange = gMax - gMin;
+            const bRange = bMax - bMin;
+            const range = Math.max(rRange, gRange, bRange);
+
+            if (range > maxRange) {
+                maxRange = range;
+                splitIndex = i;
+                splitChannel = range === rRange ? 0 : (range === gRange ? 1 : 2);
+            }
+        }
+
+        if (splitIndex === -1 || maxRange === 0) break;
+
+        const target = boxes.splice(splitIndex, 1)[0];
+        target.sort((a, b) => a[splitChannel] - b[splitChannel]);
+
+        const mid = target.length >> 1;
+        boxes.push(target.slice(0, mid));
+        boxes.push(target.slice(mid));
+    }
+
+    const seen = new Set();
+    const palette = [];
+
+    for (const box of boxes) {
+        let rSum = 0, gSum = 0, bSum = 0;
+        for (const p of box) {
+            rSum += p[0];
+            gSum += p[1];
+            bSum += p[2];
+        }
+        const n = box.length;
+        const r = Math.round(rSum / n);
+        const g = Math.round(gSum / n);
+        const b = Math.round(bSum / n);
+        const hex = rgbToHex(r, g, b);
+
+        if (!seen.has(hex)) {
+            seen.add(hex);
+            const hsl = rgbToHsl(r, g, b);
+            palette.push({ hex, h: hsl.h, s: hsl.s, l: hsl.l });
+        }
+    }
+
+    // Sort cleanly by hue, then lightness.
+    palette.sort((a, b) => {
+        if (Math.abs(a.h - b.h) > 12) return a.h - b.h;
+        return a.l - b.l;
+    });
+
+    return palette.map(entry => entry.hex);
+}
+
+function renderIndexedPalette(colors) {
+    indexedPaletteColors = colors;
+    elements.indexedPaletteGrid.replaceChildren();
+
+    if (colors.length === 0) {
+        elements.indexedPaletteSection.hidden = true;
+        return;
+    }
+
+    elements.indexedPaletteMeta.textContent =
+        `${colors.length} indexed colors extracted from the image. Tap any swatch to select it.`;
+
+    const fragment = document.createDocumentFragment();
+    colors.forEach((hex, index) => {
+        const swatch = document.createElement("button");
+        swatch.type = "button";
+        swatch.className = "indexed-swatch";
+        swatch.style.backgroundColor = hex;
+        swatch.title = `${hex} — Click to select`;
+        swatch.setAttribute("aria-label", `Select indexed color ${index + 1}: ${hex}`);
+        swatch.setAttribute("role", "listitem");
+        swatch.addEventListener("click", () => updateColor(hex));
+        fragment.appendChild(swatch);
+    });
+
+    elements.indexedPaletteGrid.appendChild(fragment);
+    elements.indexedPaletteSection.hidden = false;
+}
+
+function buildPaletteExportCanvas(colors, cellSize = 32, cols = 16) {
+    const rows = Math.ceil(colors.length / cols);
+    const canvas = document.createElement("canvas");
+    canvas.width = cols * cellSize;
+    canvas.height = rows * cellSize;
+
+    const exportCtx = canvas.getContext("2d");
+    exportCtx.fillStyle = "#17191f";
+    exportCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+    colors.forEach((hex, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        exportCtx.fillStyle = hex;
+        exportCtx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+    });
+
+    return canvas;
+}
+
+async function exportIndexedPalettePng() {
+    if (indexedPaletteColors.length === 0) return;
+
+    const exportCanvas = buildPaletteExportCanvas(indexedPaletteColors, 32, 16);
+    const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
+    if (!blob) return;
+
+    const fileName = "arcobaleno-256-palette.png";
+    const file = new File([blob], fileName, { type: "image/png" });
+
+    // Mobile-friendly share sheet first (Android / WebView / iOS).
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({
+                files: [file],
+                title: "Arcobaleno 256-color palette"
+            });
+            return;
+        } catch (err) {
+            if (err && err.name === "AbortError") return;
+        }
+    }
+
+    // Standard browser download fallback.
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
+
+elements.exportPalettePngBtn.addEventListener("click", exportIndexedPalettePng);
 
 // ==========================================
 // HARMONY PALETTES
