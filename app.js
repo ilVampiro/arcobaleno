@@ -44,7 +44,7 @@ for (const [name, element] of Object.entries(elements)) {
 }
 
 // ==========================================
-// COLOR WHEEL STATE (HiDPI AWARE)
+// COLOR WHEEL STATE (HiDPI + LUT)
 // ==========================================
 
 const wheel = elements.wheel;
@@ -55,20 +55,58 @@ if (!ctx) {
 }
 
 const BASE_WHEEL_SIZE = 320;
-const DPR = Math.min(window.devicePixelRatio || 1, 3);
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
 const wheelSize = Math.round(BASE_WHEEL_SIZE * DPR);
 
 wheel.width = wheelSize;
 wheel.height = wheelSize;
 
 const wheelCenter = wheelSize / 2;
-const wheelRadius = wheelCenter - Math.round(8 * DPR);
+const wheelRadius = wheelCenter - 8 * DPR;
 
 const wheelCache = document.createElement("canvas");
 wheelCache.width = wheelSize;
 wheelCache.height = wheelSize;
 
 const cacheCtx = wheelCache.getContext("2d");
+
+// Precomputed polar lookup tables for fast brightness rebuilds.
+const pixelCount = wheelSize * wheelSize;
+const lutSector = new Float32Array(pixelCount);
+const lutSat = new Float32Array(pixelCount);
+const lutAlpha = new Uint8Array(pixelCount);
+
+function buildPolarLut() {
+    const feather = 1.15 * DPR;
+
+    for (let y = 0; y < wheelSize; y++) {
+        const dy = y + 0.5 - wheelCenter;
+        const dy2 = dy * dy;
+
+        for (let x = 0; x < wheelSize; x++) {
+            const dx = x + 0.5 - wheelCenter;
+            const distance = Math.sqrt(dx * dx + dy2);
+            const idx = y * wheelSize + x;
+
+            if (distance > wheelRadius + feather) {
+                lutAlpha[idx] = 0;
+                continue;
+            }
+
+            const aa = clamp(
+                (wheelRadius + feather * 0.5 - distance) / feather,
+                0,
+                1
+            );
+
+            lutAlpha[idx] = Math.round(aa * 255);
+            lutSat[idx] = clamp(distance / wheelRadius, 0, 1);
+
+            const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+            lutSector[idx] = hue / 60;
+        }
+    }
+}
 
 let currentHSV = {
     h: 254,
@@ -127,41 +165,35 @@ function buildWheel(brightnessValue) {
     const pixels = image.data;
     const value = clamp(brightnessValue, 0, 100) / 100;
 
-    for (let y = 0; y < wheelSize; y++) {
-        for (let x = 0; x < wheelSize; x++) {
-            const dx = x - wheelCenter;
-            const dy = y - wheelCenter;
+    for (let i = 0; i < pixelCount; i++) {
+        const alpha = lutAlpha[i];
+        const base = i * 4;
 
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            const index = (y * wheelSize + x) * 4;
-
-            if (distance > wheelRadius) {
-                pixels[index + 3] = 0;
-                continue;
-            }
-
-            const saturation = distance / wheelRadius;
-            const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
-
-            const c = value * saturation;
-            const h = hue / 60;
-            const xValue = c * (1 - Math.abs((h % 2) - 1));
-            const m = value - c;
-
-            let r, g, b;
-
-            if (h < 1)      [r, g, b] = [c, xValue, 0];
-            else if (h < 2) [r, g, b] = [xValue, c, 0];
-            else if (h < 3) [r, g, b] = [0, c, xValue];
-            else if (h < 4) [r, g, b] = [0, xValue, c];
-            else if (h < 5) [r, g, b] = [xValue, 0, c];
-            else            [r, g, b] = [c, 0, xValue];
-
-            pixels[index] = Math.round((r + m) * 255);
-            pixels[index + 1] = Math.round((g + m) * 255);
-            pixels[index + 2] = Math.round((b + m) * 255);
-            pixels[index + 3] = 255;
+        if (alpha === 0) {
+            pixels[base + 3] = 0;
+            continue;
         }
+
+        const saturation = lutSat[i];
+        const h = lutSector[i];
+
+        const c = value * saturation;
+        const xValue = c * (1 - Math.abs((h % 2) - 1));
+        const m = value - c;
+
+        let r, g, b;
+
+        if (h < 1)      [r, g, b] = [c, xValue, 0];
+        else if (h < 2) [r, g, b] = [xValue, c, 0];
+        else if (h < 3) [r, g, b] = [0, c, xValue];
+        else if (h < 4) [r, g, b] = [0, xValue, c];
+        else if (h < 5) [r, g, b] = [xValue, 0, c];
+        else            [r, g, b] = [c, 0, xValue];
+
+        pixels[base] = Math.round((r + m) * 255);
+        pixels[base + 1] = Math.round((g + m) * 255);
+        pixels[base + 2] = Math.round((b + m) * 255);
+        pixels[base + 3] = alpha;
     }
 
     cacheCtx.putImageData(image, 0, 0);
@@ -178,7 +210,13 @@ function drawWheel() {
     }
 
     ctx.clearRect(0, 0, wheelSize, wheelSize);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(wheelCenter, wheelCenter, wheelRadius + 0.5 * DPR, 0, Math.PI * 2);
+    ctx.clip();
     ctx.drawImage(wheelCache, 0, 0);
+    ctx.restore();
 
     drawWheelMarker();
     updateWheelAria();
@@ -192,9 +230,9 @@ function drawWheelMarker() {
     const y = wheelCenter + Math.sin(angle) * distance;
 
     ctx.beginPath();
-    ctx.arc(x, y, 9 * DPR, 0, Math.PI * 2);
+    ctx.arc(x, y, 9.5 * DPR, 0, Math.PI * 2);
     ctx.strokeStyle = "#FFFFFF";
-    ctx.lineWidth = 3 * DPR;
+    ctx.lineWidth = 3.5 * DPR;
     ctx.stroke();
 
     ctx.beginPath();
@@ -501,4 +539,5 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 // ==========================================
 
 console.log("Arcobaleno Color Laboratory initialized.");
+buildPolarLut();
 updateColor(elements.colorPicker.value);
