@@ -27,10 +27,23 @@ const elements = {
     colorPreview: document.getElementById("colorPreview"),
     currentHex: document.getElementById("currentHex"),
 
+    selectorTitle: document.getElementById("selectorTitle"),
+    wheelModeBtn: document.getElementById("wheelModeBtn"),
+    imageModeBtn: document.getElementById("imageModeBtn"),
+
     wheel: document.getElementById("colorWheel"),
 
+    imagePickerPanel: document.getElementById("imagePickerPanel"),
+    imagePickerCanvas: document.getElementById("imagePickerCanvas"),
+    imageEmptyState: document.getElementById("imageEmptyState"),
+    imageUploadInput: document.getElementById("imageUploadInput"),
+    chooseImageBtn: document.getElementById("chooseImageBtn"),
+    clearImageBtn: document.getElementById("clearImageBtn"),
+
+    brightnessControl: document.getElementById("brightnessControl"),
     brightnessSlider: document.getElementById("brightnessSlider"),
     brightnessValue: document.getElementById("brightnessValue"),
+    brightnessHint: document.getElementById("brightnessHint"),
 
     luminanceValue: document.getElementById("luminanceValue"),
     whiteContrast: document.getElementById("whiteContrast"),
@@ -119,6 +132,28 @@ let wheelDragging = false;
 let brightnessScrubbing = false;
 
 // ==========================================
+// IMAGE PICKER STATE
+// ==========================================
+
+const imageCanvas = elements.imagePickerCanvas;
+const imageCtx = imageCanvas.getContext("2d");
+
+imageCanvas.width = wheelSize;
+imageCanvas.height = wheelSize;
+
+// Separate offscreen canvas stores the scaled image without crosshair overlay.
+const imageCache = document.createElement("canvas");
+imageCache.width = wheelSize;
+imageCache.height = wheelSize;
+const imageCacheCtx = imageCache.getContext("2d");
+
+let selectorMode = "wheel"; // "wheel" | "image"
+let imageLoaded = false;
+let imageDragging = false;
+let imageDrawRect = { x: 0, y: 0, width: wheelSize, height: wheelSize };
+let imageCursor = { x: 0.5, y: 0.5 }; // Normalized [0, 1] inside imageDrawRect
+
+// ==========================================
 // UTILITIES
 // ==========================================
 
@@ -155,6 +190,58 @@ function rgbObjectToHex(rgb) {
 function setInvalid(input, isInvalid) {
     input.setAttribute("aria-invalid", isInvalid ? "true" : "false");
 }
+
+function drawMarker(targetCtx, x, y) {
+    targetCtx.beginPath();
+    targetCtx.arc(x, y, 9.5 * DPR, 0, Math.PI * 2);
+    targetCtx.strokeStyle = "#FFFFFF";
+    targetCtx.lineWidth = 3.5 * DPR;
+    targetCtx.stroke();
+
+    targetCtx.beginPath();
+    targetCtx.arc(x, y, 5 * DPR, 0, Math.PI * 2);
+    targetCtx.strokeStyle = "#17191f";
+    targetCtx.lineWidth = 2 * DPR;
+    targetCtx.stroke();
+}
+
+// ==========================================
+// SELECTOR MODE & BRIGHTNESS LOCK
+// ==========================================
+
+function syncBrightnessSliderState() {
+    const disableBrightness = selectorMode === "image" && imageLoaded;
+
+    elements.brightnessSlider.disabled = disableBrightness;
+    elements.brightnessControl.classList.toggle("disabled", disableBrightness);
+    elements.brightnessHint.hidden = !disableBrightness;
+}
+
+function setSelectorMode(mode) {
+    selectorMode = mode;
+
+    const isWheel = mode === "wheel";
+
+    elements.wheelModeBtn.classList.toggle("active", isWheel);
+    elements.wheelModeBtn.setAttribute("aria-selected", String(isWheel));
+    elements.imageModeBtn.classList.toggle("active", !isWheel);
+    elements.imageModeBtn.setAttribute("aria-selected", String(!isWheel));
+
+    elements.selectorTitle.textContent = isWheel ? "Color wheel" : "Image picker";
+    wheel.hidden = !isWheel;
+    elements.imagePickerPanel.hidden = isWheel;
+
+    syncBrightnessSliderState();
+
+    if (isWheel) {
+        drawWheel();
+    } else if (imageLoaded) {
+        drawImagePicker();
+    }
+}
+
+elements.wheelModeBtn.addEventListener("click", () => setSelectorMode("wheel"));
+elements.imageModeBtn.addEventListener("click", () => setSelectorMode("image"));
 
 // ==========================================
 // COLOR WHEEL RENDERING
@@ -218,28 +305,13 @@ function drawWheel() {
     ctx.drawImage(wheelCache, 0, 0);
     ctx.restore();
 
-    drawWheelMarker();
-    updateWheelAria();
-}
-
-function drawWheelMarker() {
     const angle = (currentHSV.h - 90) * Math.PI / 180;
     const distance = (currentHSV.s / 100) * wheelRadius;
-
     const x = wheelCenter + Math.cos(angle) * distance;
     const y = wheelCenter + Math.sin(angle) * distance;
 
-    ctx.beginPath();
-    ctx.arc(x, y, 9.5 * DPR, 0, Math.PI * 2);
-    ctx.strokeStyle = "#FFFFFF";
-    ctx.lineWidth = 3.5 * DPR;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(x, y, 5 * DPR, 0, Math.PI * 2);
-    ctx.strokeStyle = "#17191f";
-    ctx.lineWidth = 2 * DPR;
-    ctx.stroke();
+    drawMarker(ctx, x, y);
+    updateWheelAria();
 }
 
 function updateWheelAria() {
@@ -322,6 +394,172 @@ wheel.addEventListener("keydown", event => {
 
     const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
     updateColor(rgbObjectToHex(rgb));
+});
+
+// ==========================================
+// IMAGE PICKER RENDERING & SAMPLING
+// ==========================================
+
+function drawImagePicker() {
+    if (!imageLoaded || !imageCtx) return;
+
+    imageCtx.clearRect(0, 0, wheelSize, wheelSize);
+    imageCtx.drawImage(imageCache, 0, 0);
+
+    const x = imageDrawRect.x + imageCursor.x * (imageDrawRect.width - 1);
+    const y = imageDrawRect.y + imageCursor.y * (imageDrawRect.height - 1);
+
+    drawMarker(imageCtx, x, y);
+}
+
+function sampleImageCursor() {
+    if (!imageLoaded || !imageCacheCtx) return;
+
+    const px = Math.round(
+        clamp(
+            imageDrawRect.x + imageCursor.x * (imageDrawRect.width - 1),
+            imageDrawRect.x,
+            imageDrawRect.x + imageDrawRect.width - 1
+        )
+    );
+    const py = Math.round(
+        clamp(
+            imageDrawRect.y + imageCursor.y * (imageDrawRect.height - 1),
+            imageDrawRect.y,
+            imageDrawRect.y + imageDrawRect.height - 1
+        )
+    );
+
+    const pixel = imageCacheCtx.getImageData(px, py, 1, 1).data;
+    drawImagePicker();
+    updateColor(rgbToHex(pixel[0], pixel[1], pixel[2]));
+}
+
+function loadLocalImage(file) {
+    if (!file || !imageCacheCtx) return;
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+
+        // Clear cache canvas and compute aspect-fit rect
+        imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
+
+        const scale = Math.min(wheelSize / img.width, wheelSize / img.height);
+        const drawW = Math.max(1, Math.round(img.width * scale));
+        const drawH = Math.max(1, Math.round(img.height * scale));
+        const drawX = Math.round((wheelSize - drawW) / 2);
+        const drawY = Math.round((wheelSize - drawH) / 2);
+
+        imageCacheCtx.drawImage(img, drawX, drawY, drawW, drawH);
+
+        imageDrawRect = { x: drawX, y: drawY, width: drawW, height: drawH };
+        imageCursor = { x: 0.5, y: 0.5 };
+        imageLoaded = true;
+
+        elements.imageEmptyState.hidden = true;
+        imageCanvas.hidden = false;
+        elements.clearImageBtn.hidden = false;
+
+        syncBrightnessSliderState();
+        sampleImageCursor();
+    };
+
+    img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        console.error("Arcobaleno: Failed to load image.");
+    };
+
+    img.src = objectUrl;
+}
+
+function clearLoadedImage() {
+    imageLoaded = false;
+    imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
+    imageCtx.clearRect(0, 0, wheelSize, wheelSize);
+
+    elements.imageUploadInput.value = "";
+    imageCanvas.hidden = true;
+    elements.imageEmptyState.hidden = false;
+    elements.clearImageBtn.hidden = true;
+
+    syncBrightnessSliderState();
+}
+
+function selectImagePosition(event) {
+    if (!imageLoaded) return;
+
+    const rect = imageCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const scaleX = wheelSize / rect.width;
+    const scaleY = wheelSize / rect.height;
+
+    const x = (event.clientX - rect.left) * scaleX;
+    const y = (event.clientY - rect.top) * scaleY;
+
+    imageCursor.x = clamp((x - imageDrawRect.x) / Math.max(1, imageDrawRect.width - 1), 0, 1);
+    imageCursor.y = clamp((y - imageDrawRect.y) / Math.max(1, imageDrawRect.height - 1), 0, 1);
+
+    sampleImageCursor();
+}
+
+elements.chooseImageBtn.addEventListener("click", () => {
+    elements.imageUploadInput.click();
+});
+
+elements.imageUploadInput.addEventListener("change", event => {
+    const file = event.target.files?.[0];
+    if (file) {
+        loadLocalImage(file);
+    }
+});
+
+elements.clearImageBtn.addEventListener("click", clearLoadedImage);
+
+imageCanvas.addEventListener("pointerdown", event => {
+    if (!imageLoaded) return;
+    imageDragging = true;
+    imageCanvas.setPointerCapture(event.pointerId);
+    selectImagePosition(event);
+});
+
+imageCanvas.addEventListener("pointermove", event => {
+    if (imageDragging) {
+        selectImagePosition(event);
+    }
+});
+
+const stopImageDrag = () => {
+    imageDragging = false;
+};
+
+imageCanvas.addEventListener("pointerup", stopImageDrag);
+imageCanvas.addEventListener("pointercancel", stopImageDrag);
+
+imageCanvas.addEventListener("keydown", event => {
+    if (!imageLoaded) return;
+
+    const stepPx = (event.shiftKey ? 10 : 1) * DPR;
+    const dx = stepPx / Math.max(1, imageDrawRect.width - 1);
+    const dy = stepPx / Math.max(1, imageDrawRect.height - 1);
+
+    if (event.key === "ArrowRight") {
+        imageCursor.x = clamp(imageCursor.x + dx, 0, 1);
+    } else if (event.key === "ArrowLeft") {
+        imageCursor.x = clamp(imageCursor.x - dx, 0, 1);
+    } else if (event.key === "ArrowUp") {
+        imageCursor.y = clamp(imageCursor.y - dy, 0, 1);
+    } else if (event.key === "ArrowDown") {
+        imageCursor.y = clamp(imageCursor.y + dy, 0, 1);
+    } else {
+        return;
+    }
+
+    event.preventDefault();
+    sampleImageCursor();
 });
 
 // ==========================================
@@ -425,7 +663,12 @@ function updateColor(hex) {
     elements.brightnessSlider.value = roundedV;
     elements.brightnessValue.textContent = `${roundedV}%`;
 
-    drawWheel();
+    if (selectorMode === "wheel") {
+        drawWheel();
+    } else if (imageLoaded) {
+        drawImagePicker();
+    }
+
     updateHarmonies(normalizedHex);
     updateAnalysis(rgb, normalizedHex);
 
@@ -501,6 +744,7 @@ elements.cmykInput.addEventListener("change", event => {
 });
 
 elements.brightnessSlider.addEventListener("input", event => {
+    if (elements.brightnessSlider.disabled) return;
     brightnessScrubbing = true;
     currentHSV.v = clamp(Number(event.target.value), 0, 100);
     const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
@@ -508,6 +752,7 @@ elements.brightnessSlider.addEventListener("input", event => {
 });
 
 elements.brightnessSlider.addEventListener("change", () => {
+    if (elements.brightnessSlider.disabled) return;
     brightnessScrubbing = false;
     drawWheel();
 });
@@ -540,4 +785,5 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 
 console.log("Arcobaleno Color Laboratory initialized.");
 buildPolarLut();
+syncBrightnessSliderState();
 updateColor(elements.colorPicker.value);
