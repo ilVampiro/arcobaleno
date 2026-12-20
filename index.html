@@ -3,12 +3,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <meta name="theme-color" content="#17191f">
-    <meta name="description"
-          content="Arcobaleno - Color exploration and harmony tool">
+    <meta name="description" content="Arcobaleno - Color exploration and harmony laboratory">
 
     <title>Arcobaleno — Color Laboratory</title>
 
@@ -33,73 +31,236 @@
 
     <main class="app-container">
 
+        <!-- COLOR EXPLORER -->
         <section class="color-section">
-            <h2>Color explorer</h2>
-            <p>Explore, analyze and manipulate colors.</p>
+            <div class="section-heading">
+                <div>
+                    <h2>Color explorer</h2>
+                    <p>Select, inspect and manipulate colors.</p>
+                </div>
+            </div>
 
             <div class="color-workspace">
 
-                <div class="color-preview"
-                     id="colorPreview"></div>
+                <div class="preview-panel">
+                    <div class="color-preview" id="colorPreview"></div>
 
-                <div class="color-controls">
-
-                    <label for="colorPicker">
-                        Select color
-                    </label>
-
-                    <input
-                        type="color"
-                        id="colorPicker"
-                        value="#7656D6"
-                    >
-
-                    <label for="hexInput">HEX</label>
-
-                    <input
-                        type="text"
-                        id="hexInput"
-                        value="#7656D6"
-                        maxlength="7"
-                    >
-
+                    <div class="preview-information">
+                        <span class="eyebrow">CURRENT COLOR</span>
+                        <strong id="currentHex">#7656D6</strong>
+                    </div>
                 </div>
+
+                <div class="selector-panel">
+                    <h3>Color wheel</h3>
+
+                    <canvas
+                        id="colorWheel"
+                        width="320"
+                        height="320"
+                        aria-label="Interactive HSV color wheel. Select a hue and saturation."
+                        role="slider"
+                        tabindex="0"
+                        aria-valuemin="0"
+                        aria-valuemax="360"
+                    ></canvas>
+
+                    <div class="brightness-control">
+                        <label for="brightnessSlider">
+                            Brightness
+                            <output id="brightnessValue">84%</output>
+                        </label>
+
+                        <input
+                            type="range"
+                            id="brightnessSlider"
+                            min="0"
+                            max="100"
+                            value="84"
+                        >
+                    </div>
+
+                    <div class="native-picker">
+                        <label for="colorPicker">Native color picker</label>
+                        <input
+                            type="color"
+                            id="colorPicker"
+                            value="#7656D6"
+                        >
+                    </div>
+                </div>
+
             </div>
         </section>
 
+        <!-- COLOR CONVERSIONS -->
+        <section class="conversion-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Color conversions</h2>
+                    <p>Edit any color model to update the entire laboratory.</p>
+                </div>
+            </div>
+
+            <div class="conversion-grid">
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>HEX</h3>
+                        <button class="copy-button" data-copy="hexInput">Copy</button>
+                    </div>
+                    <input
+                        id="hexInput"
+                        type="text"
+                        value="#7656D6"
+                        maxlength="7"
+                        spellcheck="false"
+                        aria-label="HEX color"
+                    >
+                </article>
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>RGB</h3>
+                        <button class="copy-button" data-copy="rgbInput">Copy</button>
+                    </div>
+                    <input
+                        id="rgbInput"
+                        type="text"
+                        value="118, 86, 214"
+                        spellcheck="false"
+                        aria-label="RGB values"
+                    >
+                    <span class="field-hint">Red, Green, Blue (0–255)</span>
+                </article>
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>HSL</h3>
+                        <button class="copy-button" data-copy="hslInput">Copy</button>
+                    </div>
+                    <input
+                        id="hslInput"
+                        type="text"
+                        value="254, 60, 59"
+                        spellcheck="false"
+                        aria-label="HSL values"
+                    >
+                    <span class="field-hint">Hue, Saturation, Lightness</span>
+                </article>
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>HSV</h3>
+                        <button class="copy-button" data-copy="hsvInput">Copy</button>
+                    </div>
+                    <input
+                        id="hsvInput"
+                        type="text"
+                        value="254, 60, 84"
+                        spellcheck="false"
+                        aria-label="HSV values"
+                    >
+                    <span class="field-hint">Hue, Saturation, Value</span>
+                </article>
+
+                <article class="conversion-card">
+                    <div class="conversion-heading">
+                        <h3>CMYK</h3>
+                        <button class="copy-button" data-copy="cmykInput">Copy</button>
+                    </div>
+                    <input
+                        id="cmykInput"
+                        type="text"
+                        value="45, 60, 0, 16"
+                        spellcheck="false"
+                        aria-label="CMYK values"
+                    >
+                    <span class="field-hint">Cyan, Magenta, Yellow, Key</span>
+                </article>
+
+            </div>
+
+            <p class="conversion-note">
+                CMYK values use a basic mathematical RGB conversion.
+                Actual print output depends on the selected color profile.
+            </p>
+        </section>
+
+        <!-- COLOR HARMONIES -->
         <section class="harmony-section">
-            <h2>Color harmonies</h2>
+            <div class="section-heading">
+                <div>
+                    <h2>Color harmonies</h2>
+                    <p>Explore ten variations in each harmony family.</p>
+                </div>
+            </div>
 
             <div id="harmonyContainer">
 
                 <article class="harmony-card">
-                    <h3>Complementary</h3>
-                    <div class="palette"
-                         id="complementary"></div>
+                    <div class="harmony-heading">
+                        <h3>Complementary</h3>
+                        <span>10 COLORS</span>
+                    </div>
+                    <div class="palette" id="complementary"></div>
                 </article>
 
                 <article class="harmony-card">
-                    <h3>Analogous</h3>
-                    <div class="palette"
-                         id="analogous"></div>
+                    <div class="harmony-heading">
+                        <h3>Analogous</h3>
+                        <span>10 COLORS</span>
+                    </div>
+                    <div class="palette" id="analogous"></div>
                 </article>
 
                 <article class="harmony-card">
-                    <h3>Triadic</h3>
-                    <div class="palette"
-                         id="triadic"></div>
+                    <div class="harmony-heading">
+                        <h3>Triadic</h3>
+                        <span>10 COLORS</span>
+                    </div>
+                    <div class="palette" id="triadic"></div>
                 </article>
 
                 <article class="harmony-card">
-                    <h3>Split Complementary</h3>
+                    <div class="harmony-heading">
+                        <h3>Split Complementary</h3>
+                        <span>10 COLORS</span>
+                    </div>
                     <div class="palette" id="splitComplementary"></div>
                 </article>
 
                 <article class="harmony-card">
-                    <h3>Tetradic</h3>
+                    <div class="harmony-heading">
+                        <h3>Tetradic</h3>
+                        <span>10 COLORS</span>
+                    </div>
                     <div class="palette" id="tetradic"></div>
                 </article>
 
+            </div>
+        </section>
+
+        <!-- COLOR ANALYSIS -->
+        <section class="analysis-section">
+            <h2>Color analysis</h2>
+            <p>Relative luminance and accessibility contrast.</p>
+
+            <div class="analysis-grid">
+                <article class="analysis-card">
+                    <span class="eyebrow">RELATIVE LUMINANCE</span>
+                    <strong id="luminanceValue">0.0000</strong>
+                </article>
+
+                <article class="analysis-card">
+                    <span class="eyebrow">CONTRAST AGAINST WHITE</span>
+                    <strong id="whiteContrast">1.00:1</strong>
+                </article>
+
+                <article class="analysis-card">
+                    <span class="eyebrow">CONTRAST AGAINST BLACK</span>
+                    <strong id="blackContrast">1.00:1</strong>
+                </article>
             </div>
         </section>
 
