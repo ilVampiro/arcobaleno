@@ -25,6 +25,11 @@ body {
     color: var(--text);
 }
 
+button,
+input {
+    font: inherit;
+}
+
 .app-header {
     display: flex;
     align-items: center;
@@ -60,107 +65,298 @@ footer {
 }
 
 .app-container {
-    max-width: 1100px;
-    margin: 50px auto;
+    max-width: 1150px;
+    margin: 48px auto;
     padding: 0 24px;
 }
 
 section {
-    margin-bottom: 55px;
+    margin-bottom: 60px;
 }
 
 h2 {
     font-size: 22px;
-    margin-bottom: 8px;
+    margin: 0 0 8px;
+}
+
+h3 {
+    font-size: 15px;
+    margin: 0;
 }
 
 p {
     color: var(--muted);
+    line-height: 1.6;
+    margin: 0;
 }
 
-.color-workspace {
+.section-heading {
     display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+/* COLOR EXPLORER */
+
+.color-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 0.8fr);
     gap: 24px;
-    margin-top: 24px;
-    flex-wrap: wrap;
+}
+
+.preview-panel,
+.selector-panel,
+.conversion-card,
+.harmony-card,
+.analysis-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.preview-panel {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
 }
 
 .color-preview {
     flex: 1;
-    min-width: 220px;
-    min-height: 220px;
-    border-radius: 12px;
+    min-height: 280px;
+    border-radius: 8px;
     background: #7656D6;
     border: 1px solid var(--border);
 }
 
-.color-controls {
+.preview-information {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 18px;
+}
+
+.preview-information strong {
+    font-size: 18px;
+    letter-spacing: 1px;
+}
+
+.eyebrow {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+}
+
+.selector-panel {
+    padding: 20px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    min-width: 220px;
+    align-items: center;
+    gap: 18px;
+}
+
+.selector-panel h3 {
+    align-self: flex-start;
+}
+
+#colorWheel {
+    width: min(100%, 320px);
+    height: auto;
+    aspect-ratio: 1;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+#colorWheel:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 5px;
+    border-radius: 50%;
+}
+
+.brightness-control {
+    width: 100%;
+}
+
+.brightness-control label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 13px;
+}
+
+.brightness-control output {
+    color: var(--accent);
 }
 
 input {
-    background: var(--surface);
+    background: var(--background);
     border: 1px solid var(--border);
     border-radius: 7px;
     padding: 12px;
     color: var(--text);
-    font: inherit;
+    width: 100%;
+    min-width: 0;
+}
+
+input:focus {
+    outline: 1px solid var(--accent);
+    border-color: var(--accent);
+}
+
+input[type="range"] {
+    padding: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.native-picker {
+    width: 100%;
+}
+
+.native-picker label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 12px;
 }
 
 input[type="color"] {
     width: 100%;
-    height: 55px;
+    height: 42px;
     padding: 4px;
     cursor: pointer;
 }
 
+/* COLOR CONVERSIONS */
+
+.conversion-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+}
+
+.conversion-card {
+    padding: 16px;
+}
+
+.conversion-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.conversion-heading h3 {
+    color: var(--accent);
+    letter-spacing: 1px;
+}
+
+.copy-button {
+    background: var(--surface-hover);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 5px;
+    padding: 6px 10px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.copy-button:hover {
+    color: var(--text);
+    border-color: var(--accent);
+}
+
+.field-hint {
+    display: block;
+    margin-top: 9px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.conversion-note {
+    margin-top: 16px;
+    font-size: 12px;
+}
+
+/* COLOR HARMONIES */
+
 #harmonyContainer {
     display: grid;
-    grid-template-columns:
-        repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 16px;
-    margin-top: 24px;
 }
 
 .harmony-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
     padding: 18px;
-    border-radius: 10px;
+    min-width: 0;
 }
 
-.harmony-card h3 {
-    font-size: 15px;
+.harmony-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.harmony-heading span {
+    color: var(--muted);
+    font-size: 9px;
+    letter-spacing: 1px;
+    white-space: nowrap;
 }
 
 .palette {
-    display: flex;
-    height: 65px;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    height: 90px;
     overflow: hidden;
     border-radius: 6px;
-    margin-top: 16px;
+    margin-top: 18px;
 }
 
 .palette-swatch {
-    flex: 1;
     min-width: 0;
     border: none;
     padding: 0;
     cursor: pointer;
-    transition: flex 0.15s ease;
+    transition: transform 0.15s ease;
 }
 
 .palette-swatch:hover {
-    flex: 1.5;
+    transform: scaleY(1.12);
+    z-index: 1;
 }
 
 .palette-swatch:focus-visible {
     outline: 2px solid white;
     outline-offset: -3px;
+    z-index: 2;
 }
+
+/* COLOR ANALYSIS */
+
+.analysis-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-top: 22px;
+}
+
+.analysis-card {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.analysis-card strong {
+    font-size: 23px;
+    letter-spacing: -0.5px;
+}
+
+/* FOOTER */
 
 footer {
     padding: 25px 5%;
@@ -168,6 +364,30 @@ footer {
     display: flex;
     justify-content: space-between;
     gap: 12px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 760px) {
+    .color-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .preview-panel {
+        min-height: 250px;
+    }
+
+    .color-preview {
+        min-height: 220px;
+    }
+
+    .selector-panel {
+        padding: 18px;
+    }
+
+    #harmonyContainer {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 600px) {
@@ -183,14 +403,15 @@ footer {
 
     .app-container {
         margin-top: 30px;
+        padding: 0 16px;
     }
 
-    .color-workspace {
-        flex-direction: column;
+    .conversion-grid {
+        grid-template-columns: 1fr;
     }
 
-    .color-preview {
-        min-height: 190px;
+    .palette {
+        height: 75px;
     }
 
     footer {
