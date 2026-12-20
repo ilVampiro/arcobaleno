@@ -1,8 +1,11 @@
 
-name: Deploy to Cloudflare Pages
+name: Deploy Arcobaleno to Cloudflare Pages
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -19,17 +22,14 @@ jobs:
       - name: Prepare website
         run: |
           mkdir -p dist
-
           cp index.html style.css app.js color.js dist/
-
           if [ -d assets ]; then
             cp -R assets dist/assets
           fi
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=${{ secrets.CF_PROJECT_NAME }} --branch=${{ github.ref_name }}
+          command: pages deploy dist --project-name=${{ secrets.CF_PROJECT_NAME }} --branch=main
