@@ -147,6 +147,19 @@ input[type="color"] {
 .palette-swatch {
     flex: 1;
     min-width: 0;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: flex 0.15s ease;
+}
+
+.palette-swatch:hover {
+    flex: 1.5;
+}
+
+.palette-swatch:focus-visible {
+    outline: 2px solid white;
+    outline-offset: -3px;
 }
 
 footer {
