@@ -1,32 +1,16 @@
 
+import {
+    hexToRgb,
+    rgbToHsl,
+    rgbToHsv,
+    getHarmonies,
+    getRelativeLuminance
+} from "./color.js";
+
 const colorPicker = document.getElementById("colorPicker");
 const hexInput = document.getElementById("hexInput");
 const colorPreview = document.getElementById("colorPreview");
 
-// Convert HEX to RGB
-function hexToRgb(hex) {
-    const clean = hex.replace("#", "");
-
-    if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
-        return null;
-    }
-
-    return {
-        r: parseInt(clean.substring(0, 2), 16),
-        g: parseInt(clean.substring(2, 4), 16),
-        b: parseInt(clean.substring(4, 6), 16)
-    };
-}
-
-// Convert RGB to HEX
-function rgbToHex(r, g, b) {
-    return "#" + [r, g, b]
-        .map(value => value.toString(16).padStart(2, "0"))
-        .join("")
-        .toUpperCase();
-}
-
-// Update selected color
 function updateColor(hex) {
     const rgb = hexToRgb(hex);
 
@@ -40,50 +24,62 @@ function updateColor(hex) {
     updateHarmonies(hex);
 }
 
-// Calculate complementary color
-function getComplementary(hex) {
-    const rgb = hexToRgb(hex);
-
-    return rgbToHex(
-        255 - rgb.r,
-        255 - rgb.g,
-        255 - rgb.b
-    );
-}
-
-// Render a palette
 function renderPalette(elementId, colors) {
     const container = document.getElementById(elementId);
 
     container.replaceChildren();
 
     colors.forEach(color => {
-        const swatch = document.createElement("div");
+        const swatch = document.createElement("button");
 
         swatch.className = "palette-swatch";
+        swatch.type = "button";
         swatch.style.backgroundColor = color;
-        swatch.title = color;
+        swatch.title = `${color} — Click to select`;
+
+        swatch.setAttribute("aria-label", `Select ${color}`);
+
+        swatch.addEventListener("click", () => {
+            updateColor(color);
+        });
 
         container.appendChild(swatch);
     });
 }
 
-// Update harmony recommendations
 function updateHarmonies(hex) {
-    const complementary = getComplementary(hex);
+    const harmonies = getHarmonies(hex);
 
-    renderPalette("complementary", [
-        hex,
-        complementary
-    ]);
+    renderPalette(
+        "complementary",
+        harmonies.complementary
+    );
+
+    renderPalette(
+        "analogous",
+        harmonies.analogous
+    );
+
+    renderPalette(
+        "triadic",
+        harmonies.triadic
+    );
+
+    renderPalette(
+        "splitComplementary",
+        harmonies.splitComplementary
+    );
+
+    renderPalette(
+        "tetradic",
+        harmonies.tetradic
+    );
 }
 
-// Color picker interaction
 colorPicker.addEventListener("input", event => {
-    updateColor(event.target.value);
+    updateColor(event.target.value.toUpperCase());
 });
 
-// HEX input interaction
 hexInput.addEventListener("change", event => {
     let value = event.target.value.trim();
 
@@ -98,5 +94,13 @@ hexInput.addEventListener("change", event => {
     }
 });
 
-// Initialize application
+// Initialize
 updateColor(colorPicker.value);
+
+// Temporary console diagnostics
+const initialRGB = hexToRgb(colorPicker.value);
+console.log("Arcobaleno Color Engine");
+console.log("RGB:", initialRGB);
+console.log("HSL:", rgbToHsl(initialRGB.r, initialRGB.g, initialRGB.b));
+console.log("HSV:", rgbToHsv(initialRGB.r, initialRGB.g, initialRGB.b));
+console.log("Relative luminance:", getRelativeLuminance(colorPicker.value));
