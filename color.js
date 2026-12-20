@@ -1,12 +1,22 @@
-
 /*
  * Arcobaleno - Color Engine
- * Version 0.2.0
+ * Version 0.3.0
  */
 
-// Utility
 function clamp(value, min, max) {
     return Math.min(Math.max(value, min), max);
+}
+
+function normalizeHue(degrees) {
+    return ((degrees % 360) + 360) % 360;
+}
+
+function clampRgb(r, g, b) {
+    return {
+        r: clamp(Number(r) || 0, 0, 255),
+        g: clamp(Number(g) || 0, 0, 255),
+        b: clamp(Number(b) || 0, 0, 255)
+    };
 }
 
 // HEX -> RGB
@@ -28,22 +38,22 @@ export function hexToRgb(hex) {
 
 // RGB -> HEX
 export function rgbToHex(r, g, b) {
-    return "#" + [r, g, b]
-        .map(v => clamp(Math.round(v), 0, 255)
-            .toString(16)
-            .padStart(2, "0"))
+    const rgb = clampRgb(r, g, b);
+    return "#" + [rgb.r, rgb.g, rgb.b]
+        .map(v => Math.round(v).toString(16).padStart(2, "0"))
         .join("")
         .toUpperCase();
 }
 
 // RGB -> HSL
 export function rgbToHsl(r, g, b) {
-    r /= 255;
-    g /= 255;
-    b /= 255;
+    const clamped = clampRgb(r, g, b);
+    const red = clamped.r / 255;
+    const green = clamped.g / 255;
+    const blue = clamped.b / 255;
 
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
     const delta = max - min;
 
     let h = 0;
@@ -53,45 +63,45 @@ export function rgbToHsl(r, g, b) {
     if (delta !== 0) {
         s = delta / (1 - Math.abs(2 * l - 1));
 
-        if (max === r) {
-            h = 60 * (((g - b) / delta) % 6);
-        } else if (max === g) {
-            h = 60 * ((b - r) / delta + 2);
+        if (max === red) {
+            h = 60 * (((green - blue) / delta) % 6);
+        } else if (max === green) {
+            h = 60 * ((blue - red) / delta + 2);
         } else {
-            h = 60 * ((r - g) / delta + 4);
+            h = 60 * ((red - green) / delta + 4);
         }
     }
 
     return {
-        h: (h + 360) % 360,
-        s: s * 100,
-        l: l * 100
+        h: normalizeHue(h),
+        s: clamp(s * 100, 0, 100),
+        l: clamp(l * 100, 0, 100)
     };
 }
 
 // HSL -> RGB
 export function hslToRgb(h, s, l) {
-    h = ((h % 360) + 360) % 360;
-    s = clamp(s, 0, 100) / 100;
-    l = clamp(l, 0, 100) / 100;
+    const hue = normalizeHue(Number(h) || 0);
+    const sat = clamp(Number(s) || 0, 0, 100) / 100;
+    const light = clamp(Number(l) || 0, 0, 100) / 100;
 
-    const c = (1 - Math.abs(2 * l - 1)) * s;
-    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
-    const m = l - c / 2;
+    const c = (1 - Math.abs(2 * light - 1)) * sat;
+    const x = c * (1 - Math.abs((hue / 60) % 2 - 1));
+    const m = light - c / 2;
 
     let r, g, b;
 
-    if (h < 60)       [r, g, b] = [c, x, 0];
-    else if (h < 120) [r, g, b] = [x, c, 0];
-    else if (h < 180) [r, g, b] = [0, c, x];
-    else if (h < 240) [r, g, b] = [0, x, c];
-    else if (h < 300) [r, g, b] = [x, 0, c];
+    if (hue < 60)       [r, g, b] = [c, x, 0];
+    else if (hue < 120) [r, g, b] = [x, c, 0];
+    else if (hue < 180) [r, g, b] = [0, c, x];
+    else if (hue < 240) [r, g, b] = [0, x, c];
+    else if (hue < 300) [r, g, b] = [x, 0, c];
     else              [r, g, b] = [c, 0, x];
 
     return {
-        r: Math.round((r + m) * 255),
-        g: Math.round((g + m) * 255),
-        b: Math.round((b + m) * 255)
+        r: clamp(Math.round((r + m) * 255), 0, 255),
+        g: clamp(Math.round((g + m) * 255), 0, 255),
+        b: clamp(Math.round((b + m) * 255), 0, 255)
     };
 }
 
@@ -103,60 +113,62 @@ export function hslToHex(h, s, l) {
 
 // RGB -> HSV
 export function rgbToHsv(r, g, b) {
-    r /= 255;
-    g /= 255;
-    b /= 255;
+    const clamped = clampRgb(r, g, b);
+    const red = clamped.r / 255;
+    const green = clamped.g / 255;
+    const blue = clamped.b / 255;
 
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
     const delta = max - min;
 
     let h = 0;
 
     if (delta !== 0) {
-        if (max === r) h = 60 * (((g - b) / delta) % 6);
-        else if (max === g) h = 60 * ((b - r) / delta + 2);
-        else h = 60 * ((r - g) / delta + 4);
+        if (max === red) h = 60 * (((green - blue) / delta) % 6);
+        else if (max === green) h = 60 * ((blue - red) / delta + 2);
+        else h = 60 * ((red - green) / delta + 4);
     }
 
     return {
-        h: (h + 360) % 360,
-        s: max === 0 ? 0 : (delta / max) * 100,
-        v: max * 100
+        h: normalizeHue(h),
+        s: max === 0 ? 0 : clamp((delta / max) * 100, 0, 100),
+        v: clamp(max * 100, 0, 100)
     };
 }
 
 // HSV -> RGB
 export function hsvToRgb(h, s, v) {
-    h = ((h % 360) + 360) % 360;
-    s = clamp(s, 0, 100) / 100;
-    v = clamp(v, 0, 100) / 100;
+    const hue = normalizeHue(Number(h) || 0);
+    const sat = clamp(Number(s) || 0, 0, 100) / 100;
+    const val = clamp(Number(v) || 0, 0, 100) / 100;
 
-    const c = v * s;
-    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
-    const m = v - c;
+    const c = val * sat;
+    const x = c * (1 - Math.abs((hue / 60) % 2 - 1));
+    const m = val - c;
 
     let r, g, b;
 
-    if (h < 60)       [r, g, b] = [c, x, 0];
-    else if (h < 120) [r, g, b] = [x, c, 0];
-    else if (h < 180) [r, g, b] = [0, c, x];
-    else if (h < 240) [r, g, b] = [0, x, c];
-    else if (h < 300) [r, g, b] = [x, 0, c];
+    if (hue < 60)       [r, g, b] = [c, x, 0];
+    else if (hue < 120) [r, g, b] = [x, c, 0];
+    else if (hue < 180) [r, g, b] = [0, c, x];
+    else if (hue < 240) [r, g, b] = [0, x, c];
+    else if (hue < 300) [r, g, b] = [x, 0, c];
     else              [r, g, b] = [c, 0, x];
 
     return {
-        r: Math.round((r + m) * 255),
-        g: Math.round((g + m) * 255),
-        b: Math.round((b + m) * 255)
+        r: clamp(Math.round((r + m) * 255), 0, 255),
+        g: clamp(Math.round((g + m) * 255), 0, 255),
+        b: clamp(Math.round((b + m) * 255), 0, 255)
     };
 }
 
-// RGB -> CMYK
+// RGB -> CMYK (device-dependent approximation)
 export function rgbToCmyk(r, g, b) {
-    const red = r / 255;
-    const green = g / 255;
-    const blue = b / 255;
+    const clamped = clampRgb(r, g, b);
+    const red = clamped.r / 255;
+    const green = clamped.g / 255;
+    const blue = clamped.b / 255;
 
     const k = 1 - Math.max(red, green, blue);
 
@@ -165,24 +177,24 @@ export function rgbToCmyk(r, g, b) {
     }
 
     return {
-        c: ((1 - red - k) / (1 - k)) * 100,
-        m: ((1 - green - k) / (1 - k)) * 100,
-        y: ((1 - blue - k) / (1 - k)) * 100,
-        k: k * 100
+        c: clamp(((1 - red - k) / (1 - k)) * 100, 0, 100),
+        m: clamp(((1 - green - k) / (1 - k)) * 100, 0, 100),
+        y: clamp(((1 - blue - k) / (1 - k)) * 100, 0, 100),
+        k: clamp(k * 100, 0, 100)
     };
 }
 
 // CMYK -> RGB
 export function cmykToRgb(c, m, y, k) {
-    c = clamp(c, 0, 100) / 100;
-    m = clamp(m, 0, 100) / 100;
-    y = clamp(y, 0, 100) / 100;
-    k = clamp(k, 0, 100) / 100;
+    const cyan = clamp(Number(c) || 0, 0, 100) / 100;
+    const magenta = clamp(Number(m) || 0, 0, 100) / 100;
+    const yellow = clamp(Number(y) || 0, 0, 100) / 100;
+    const key = clamp(Number(k) || 0, 0, 100) / 100;
 
     return {
-        r: Math.round(255 * (1 - c) * (1 - k)),
-        g: Math.round(255 * (1 - m) * (1 - k)),
-        b: Math.round(255 * (1 - y) * (1 - k))
+        r: clamp(Math.round(255 * (1 - cyan) * (1 - key)), 0, 255),
+        g: clamp(Math.round(255 * (1 - magenta) * (1 - key)), 0, 255),
+        b: clamp(Math.round(255 * (1 - yellow) * (1 - key)), 0, 255)
     };
 }
 
@@ -200,85 +212,75 @@ export function getColorValues(hex) {
     };
 }
 
-// Generate a color from an HSL hue rotation
 export function rotateHue(hex, degrees) {
     const rgb = hexToRgb(hex);
     if (!rgb) return null;
 
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-
-    return hslToHex(
-        hsl.h + degrees,
-        hsl.s,
-        hsl.l
-    );
+    return hslToHex(hsl.h + degrees, hsl.s, hsl.l);
 }
 
-// Generate a ten-color harmony palette
+// Build a 10-swatch palette from chord offsets + controlled tonal ramps
 function generateHarmony(hex, offsets, baseIndex = 0) {
     const rgb = hexToRgb(hex);
     if (!rgb) return [];
 
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-
-    const saturationChanges = [-4, 2, -2, 4, 0, -3, 3, -1, 1, 0];
-    const lightnessChanges = [-8, -4, 4, 8, 0, -6, 6, -2, 2, 0];
+    const lightnessRamp = [-16, -10, -5, 0, 6, 12, 18, -8, 8, 0];
+    const saturationRamp = [-6, -3, 0, 0, -4, -8, -12, 4, 2, 0];
 
     return offsets.map((offset, index) => {
         if (index === baseIndex) {
             return rgbToHex(rgb.r, rgb.g, rgb.b);
         }
 
-        return hslToHex(
-            hsl.h + offset,
-            clamp(hsl.s + saturationChanges[index], 0, 100),
-            clamp(hsl.l + lightnessChanges[index], 0, 100)
-        );
+        const hue = normalizeHue(hsl.h + offset);
+        const sat = clamp(hsl.s + saturationRamp[index], 0, 100);
+        const light = clamp(hsl.l + lightnessRamp[index], 0, 100);
+
+        return hslToHex(hue, sat, light);
     });
 }
 
-// Color harmony generators
 export function getHarmonies(hex) {
     return {
         complementary: generateHarmony(
             hex,
-            [0, 12, 24, 36, 48, 180, 192, 204, 216, 228]
+            [0, 0, 0, 0, 0, 180, 180, 180, 180, 180],
+            0
         ),
-
         analogous: generateHarmony(
             hex,
-            [-45, -35, -25, -15, 0, 10, 20, 30, 40, 50],
+            [-30, -30, -15, -15, 0, 15, 15, 30, 30, 0],
             4
         ),
-
         triadic: generateHarmony(
             hex,
-            [0, 12, 24, 120, 132, 144, 240, 252, 264, 276]
+            [0, 0, 0, 120, 120, 120, 240, 240, 240, 0],
+            0
         ),
-
         splitComplementary: generateHarmony(
             hex,
-            [0, 15, 30, 150, 165, 180, 210, 225, 240, 255]
+            [0, 0, 0, 150, 150, 210, 210, 150, 210, 0],
+            0
         ),
-
         tetradic: generateHarmony(
             hex,
-            [0, 15, 30, 90, 105, 120, 180, 195, 210, 270]
+            [0, 0, 90, 90, 180, 180, 270, 270, 90, 0],
+            0
         )
     };
 }
 
-// WCAG relative luminance
-export function getRelativeLuminance(hex) {
-    const rgb = hexToRgb(hex);
+// WCAG relative luminance (from pre-clamped RGB)
+export function getRelativeLuminanceFromRgb(rgb) {
     if (!rgb) return null;
 
     const channels = [rgb.r, rgb.g, rgb.b].map(v => {
-        v /= 255;
-
-        return v <= 0.04045
-            ? v / 12.92
-            : Math.pow((v + 0.055) / 1.055, 2.4);
+        const s = clamp(v, 0, 255) / 255;
+        return s <= 0.04045
+            ? s / 12.92
+            : Math.pow((s + 0.055) / 1.055, 2.4);
     });
 
     return (
@@ -288,7 +290,10 @@ export function getRelativeLuminance(hex) {
     );
 }
 
-// WCAG contrast ratio
+export function getRelativeLuminance(hex) {
+    return getRelativeLuminanceFromRgb(hexToRgb(hex));
+}
+
 export function getContrastRatio(hex1, hex2) {
     const l1 = getRelativeLuminance(hex1);
     const l2 = getRelativeLuminance(hex2);
