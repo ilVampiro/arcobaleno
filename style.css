@@ -12,6 +12,23 @@
     --accent: #a18aff;
     --danger: #ff6b6b;
 
+    --spectrum-gradient: linear-gradient(
+        90deg,
+        #FF0000 0%,
+        #FF8000 8.33%,
+        #FFFF00 16.66%,
+        #80FF00 25%,
+        #00FF00 33.33%,
+        #00FF80 41.66%,
+        #00FFFF 50%,
+        #0080FF 58.33%,
+        #0000FF 66.66%,
+        #8000FF 75%,
+        #FF00FF 83.33%,
+        #FF0080 91.66%,
+        #FF0000 100%
+    );
+
     font-family: Inter, system-ui, sans-serif;
 }
 
@@ -312,10 +329,24 @@ p {
     letter-spacing: 1px;
 }
 
-/* FIXED BASE PICKS */
+/* EXPANDABLE BASE PICKS PILL + POPOVER */
 
-.controls-panel {
-    padding: 20px;
+.base-picker-launcher {
+    position: relative;
+    padding: 18px 20px;
+}
+
+.base-picker-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.base-picker-copy {
+    font-size: 13px;
+    margin-top: 4px;
 }
 
 .eyebrow {
@@ -324,22 +355,87 @@ p {
     letter-spacing: 1.5px;
 }
 
-.base-picker {
+.picker-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--background);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.picker-pill-btn:hover,
+.picker-pill-btn[aria-expanded="true"] {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+.picker-pill-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.rainbow-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: conic-gradient(
+        #FF0000,
+        #FFFF00,
+        #00FF00,
+        #00FFFF,
+        #0000FF,
+        #FF00FF,
+        #FF0000
+    );
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    flex-shrink: 0;
+}
+
+.base-picker-popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    z-index: 60;
+    width: min(360px, 100%);
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 20px 46px rgba(0, 0, 0, 0.55);
     display: flex;
     flex-direction: column;
     gap: 14px;
 }
 
-.base-picker-header {
+.popover-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
 }
 
-.field-hint-inline {
-    color: var(--muted);
-    font-size: 11px;
+.popover-close {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface-hover);
+    color: var(--text);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.popover-close:hover {
+    border-color: var(--accent);
 }
 
 .rainbow-bar {
@@ -347,22 +443,7 @@ p {
     height: 12px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    background: linear-gradient(
-        90deg,
-        #FF0000 0%,
-        #FF8000 8.33%,
-        #FFFF00 16.66%,
-        #80FF00 25%,
-        #00FF00 33.33%,
-        #00FF80 41.66%,
-        #00FFFF 50%,
-        #0080FF 58.33%,
-        #0000FF 66.66%,
-        #8000FF 75%,
-        #FF00FF 83.33%,
-        #FF0080 91.66%,
-        #FF0000 100%
-    );
+    background: var(--spectrum-gradient);
 }
 
 .base-group {
@@ -781,6 +862,12 @@ footer {
     .app-container {
         margin-top: 30px;
         padding: 0 16px 84px;
+    }
+
+    .base-picker-popover {
+        left: 0;
+        right: 0;
+        width: 100%;
     }
 
     .swatch-color,
