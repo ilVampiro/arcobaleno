@@ -17,8 +17,9 @@ import {
 // DOM REFERENCES
 // ==========================================
 
+const INITIAL_HEX = "#7656D6";
+
 const elements = {
-    colorPicker: document.getElementById("colorPicker"),
     hexInput: document.getElementById("hexInput"),
     rgbInput: document.getElementById("rgbInput"),
     hslInput: document.getElementById("hslInput"),
@@ -27,6 +28,7 @@ const elements = {
 
     colorPreview: document.getElementById("colorPreview"),
     currentHex: document.getElementById("currentHex"),
+    fabColorDot: document.getElementById("fabColorDot"),
 
     selectorTitle: document.getElementById("selectorTitle"),
     wheelModeBtn: document.getElementById("wheelModeBtn"),
@@ -53,6 +55,10 @@ const elements = {
     brightnessSlider: document.getElementById("brightnessSlider"),
     brightnessValue: document.getElementById("brightnessValue"),
     brightnessHint: document.getElementById("brightnessHint"),
+
+    inspectorPanel: document.getElementById("inspectorPanel"),
+    inspectorFab: document.getElementById("inspectorFab"),
+    inspectorCloseBtn: document.getElementById("inspectorCloseBtn"),
 
     luminanceValue: document.getElementById("luminanceValue"),
     whiteContrast: document.getElementById("whiteContrast"),
@@ -92,7 +98,6 @@ wheelCache.height = wheelSize;
 
 const cacheCtx = wheelCache.getContext("2d");
 
-// Precomputed polar lookup tables for fast brightness rebuilds.
 const pixelCount = wheelSize * wheelSize;
 const lutSector = new Float32Array(pixelCount);
 const lutSat = new Float32Array(pixelCount);
@@ -130,6 +135,7 @@ function buildPolarLut() {
     }
 }
 
+let currentHex = INITIAL_HEX;
 let currentHSV = {
     h: 254,
     s: 60,
@@ -150,7 +156,6 @@ const imageCtx = imageCanvas.getContext("2d");
 imageCanvas.width = wheelSize;
 imageCanvas.height = wheelSize;
 
-// Separate offscreen canvas stores the scaled image without crosshair overlay.
 const imageCache = document.createElement("canvas");
 imageCache.width = wheelSize;
 imageCache.height = wheelSize;
@@ -160,7 +165,7 @@ let selectorMode = "wheel"; // "wheel" | "image"
 let imageLoaded = false;
 let imageDragging = false;
 let imageDrawRect = { x: 0, y: 0, width: wheelSize, height: wheelSize };
-let imageCursor = { x: 0.5, y: 0.5 }; // Normalized [0, 1] inside imageDrawRect
+let imageCursor = { x: 0.5, y: 0.5 };
 let indexedPaletteColors = [];
 
 // ==========================================
@@ -216,6 +221,39 @@ function drawMarker(targetCtx, x, y) {
 }
 
 // ==========================================
+// FLOATING INSPECTOR TOGGLE
+// ==========================================
+
+function setInspectorOpen(isOpen) {
+    elements.inspectorPanel.hidden = !isOpen;
+    elements.inspectorFab.setAttribute("aria-expanded", String(isOpen));
+}
+
+elements.inspectorFab.addEventListener("click", () => {
+    setInspectorOpen(elements.inspectorPanel.hidden);
+});
+
+elements.inspectorCloseBtn.addEventListener("click", () => {
+    setInspectorOpen(false);
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !elements.inspectorPanel.hidden) {
+        setInspectorOpen(false);
+    }
+});
+
+document.addEventListener("click", event => {
+    if (elements.inspectorPanel.hidden) return;
+    if (
+        !elements.inspectorPanel.contains(event.target) &&
+        !elements.inspectorFab.contains(event.target)
+    ) {
+        setInspectorOpen(false);
+    }
+});
+
+// ==========================================
 // SELECTOR MODE & BRIGHTNESS LOCK
 // ==========================================
 
@@ -252,6 +290,19 @@ function setSelectorMode(mode) {
 
 elements.wheelModeBtn.addEventListener("click", () => setSelectorMode("wheel"));
 elements.imageModeBtn.addEventListener("click", () => setSelectorMode("image"));
+
+// ==========================================
+// FIXED BASE COLOR PICKS
+// ==========================================
+
+document.querySelectorAll("[data-base-hex]").forEach(button => {
+    button.addEventListener("click", () => {
+        const hex = button.dataset.baseHex;
+        if (hex) {
+            updateColor(hex);
+        }
+    });
+});
 
 // ==========================================
 // COLOR WHEEL RENDERING
@@ -583,7 +634,6 @@ function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
     const { x, y, width, height } = rect;
     const data = sourceCtx.getImageData(x, y, width, height).data;
 
-    // Subsample on large canvases to keep mobile quantization fast.
     const totalPixels = width * height;
     const stride = Math.max(1, Math.floor(Math.sqrt(totalPixels / 16000)));
 
@@ -598,7 +648,6 @@ function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
 
     if (samples.length === 0) return [];
 
-    // Median-cut bucketing along the widest RGB channel.
     const boxes = [samples];
 
     while (boxes.length < maxColors) {
@@ -669,7 +718,6 @@ function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
         }
     }
 
-    // Sort cleanly by hue, then lightness.
     palette.sort((a, b) => {
         if (Math.abs(a.h - b.h) > 12) return a.h - b.h;
         return a.l - b.l;
@@ -740,7 +788,6 @@ async function exportIndexedPalettePng() {
     const fileName = `arcobaleno-${count}-palette.png`;
     const file = new File([blob], fileName, { type: "image/png" });
 
-    // Mobile-friendly share sheet first (Android / WebView / iOS).
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             await navigator.share({
@@ -753,7 +800,6 @@ async function exportIndexedPalettePng() {
         }
     }
 
-    // Standard browser download fallback.
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -853,6 +899,8 @@ function updateColor(hex) {
     if (!rgb) return false;
 
     const normalizedHex = rgbToHex(rgb.r, rgb.g, rgb.b);
+    currentHex = normalizedHex;
+
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
     const nextHSV = rgbToHsv(rgb.r, rgb.g, rgb.b);
 
@@ -889,8 +937,8 @@ function updateColor(hex) {
         Math.round(cmyk.k)
     ].join(", ");
 
-    elements.colorPicker.value = normalizedHex;
     elements.colorPreview.style.backgroundColor = normalizedHex;
+    elements.fabColorDot.style.backgroundColor = normalizedHex;
     elements.currentHex.textContent = normalizedHex;
 
     const roundedV = Math.round(currentHSV.v);
@@ -920,19 +968,15 @@ elements.hexInput.addEventListener("change", event => {
 
     if (!updateColor(value)) {
         setInvalid(elements.hexInput, true);
-        updateColor(elements.colorPicker.value);
+        updateColor(currentHex);
     }
-});
-
-elements.colorPicker.addEventListener("input", event => {
-    updateColor(event.target.value);
 });
 
 elements.rgbInput.addEventListener("change", event => {
     const values = parseValues(event.target.value, 3);
     if (!values || values.some(v => v < 0 || v > 255)) {
         setInvalid(elements.rgbInput, true);
-        updateColor(elements.colorPicker.value);
+        updateColor(currentHex);
         return;
     }
     updateColor(rgbToHex(...values));
@@ -947,7 +991,7 @@ elements.hslInput.addEventListener("change", event => {
         values[2] < 0 || values[2] > 100
     ) {
         setInvalid(elements.hslInput, true);
-        updateColor(elements.colorPicker.value);
+        updateColor(currentHex);
         return;
     }
     updateColor(rgbObjectToHex(hslToRgb(...values)));
@@ -962,7 +1006,7 @@ elements.hsvInput.addEventListener("change", event => {
         values[2] < 0 || values[2] > 100
     ) {
         setInvalid(elements.hsvInput, true);
-        updateColor(elements.colorPicker.value);
+        updateColor(currentHex);
         return;
     }
     updateColor(rgbObjectToHex(hsvToRgb(...values)));
@@ -972,7 +1016,7 @@ elements.cmykInput.addEventListener("change", event => {
     const values = parseValues(event.target.value, 4);
     if (!values || values.some(v => v < 0 || v > 100)) {
         setInvalid(elements.cmykInput, true);
-        updateColor(elements.colorPicker.value);
+        updateColor(currentHex);
         return;
     }
     updateColor(rgbObjectToHex(cmykToRgb(...values)));
@@ -1021,4 +1065,4 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 console.log("Arcobaleno Color Laboratory initialized.");
 buildPolarLut();
 syncBrightnessSliderState();
-updateColor(elements.colorPicker.value);
+updateColor(INITIAL_HEX);
