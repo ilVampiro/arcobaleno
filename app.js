@@ -43,6 +43,10 @@ const elements = {
     chooseImageBtn: document.getElementById("chooseImageBtn"),
     clearImageBtn: document.getElementById("clearImageBtn"),
 
+    basePickerBtn: document.getElementById("basePickerBtn"),
+    basePickerPopover: document.getElementById("basePickerPopover"),
+    basePickerCloseBtn: document.getElementById("basePickerCloseBtn"),
+
     tonalScaleCount: document.getElementById("tonalScaleCount"),
 
     indexedPaletteSection: document.getElementById("indexedPaletteSection"),
@@ -221,13 +225,26 @@ function drawMarker(targetCtx, x, y) {
 }
 
 // ==========================================
-// FLOATING INSPECTOR TOGGLE
+// FLOATING POPOVERS (BASE PICKS + INSPECTOR)
 // ==========================================
+
+function setBasePickerOpen(isOpen) {
+    elements.basePickerPopover.hidden = !isOpen;
+    elements.basePickerBtn.setAttribute("aria-expanded", String(isOpen));
+}
 
 function setInspectorOpen(isOpen) {
     elements.inspectorPanel.hidden = !isOpen;
     elements.inspectorFab.setAttribute("aria-expanded", String(isOpen));
 }
+
+elements.basePickerBtn.addEventListener("click", () => {
+    setBasePickerOpen(elements.basePickerPopover.hidden);
+});
+
+elements.basePickerCloseBtn.addEventListener("click", () => {
+    setBasePickerOpen(false);
+});
 
 elements.inspectorFab.addEventListener("click", () => {
     setInspectorOpen(elements.inspectorPanel.hidden);
@@ -238,14 +255,26 @@ elements.inspectorCloseBtn.addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !elements.inspectorPanel.hidden) {
+    if (event.key !== "Escape") return;
+    if (!elements.basePickerPopover.hidden) {
+        setBasePickerOpen(false);
+    }
+    if (!elements.inspectorPanel.hidden) {
         setInspectorOpen(false);
     }
 });
 
 document.addEventListener("click", event => {
-    if (elements.inspectorPanel.hidden) return;
     if (
+        !elements.basePickerPopover.hidden &&
+        !elements.basePickerPopover.contains(event.target) &&
+        !elements.basePickerBtn.contains(event.target)
+    ) {
+        setBasePickerOpen(false);
+    }
+
+    if (
+        !elements.inspectorPanel.hidden &&
         !elements.inspectorPanel.contains(event.target) &&
         !elements.inspectorFab.contains(event.target)
     ) {
@@ -300,6 +329,7 @@ document.querySelectorAll("[data-base-hex]").forEach(button => {
         const hex = button.dataset.baseHex;
         if (hex) {
             updateColor(hex);
+            setBasePickerOpen(false);
         }
     });
 });
