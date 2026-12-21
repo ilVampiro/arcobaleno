@@ -424,7 +424,7 @@ input[type="color"] {
     font-size: 12px;
 }
 
-/* COLOR HARMONIES */
+/* TONAL SCALE & COLOR HARMONIES */
 
 #harmonyContainer {
     display: grid;
@@ -453,30 +453,66 @@ input[type="color"] {
 
 .palette {
     display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    height: 90px;
-    overflow: hidden;
-    border-radius: 6px;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 6px;
     margin-top: 18px;
 }
 
+.palette-scale {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-auto-flow: row;
+}
+
 .palette-swatch {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
     min-width: 0;
+    background: transparent;
     border: none;
     padding: 0;
     cursor: pointer;
+    color: var(--muted);
+    transition: color 0.15s ease;
+}
+
+.swatch-color {
+    display: block;
+    width: 100%;
+    height: 76px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
     transition: transform 0.15s ease;
 }
 
+.palette-scale .swatch-color {
+    height: 64px;
+}
+
+.swatch-hex {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.3px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .palette-swatch:hover {
-    transform: scaleY(1.12);
-    z-index: 1;
+    color: var(--text);
+}
+
+.palette-swatch:hover .swatch-color {
+    transform: translateY(-2px);
 }
 
 .palette-swatch:focus-visible {
-    outline: 2px solid white;
-    outline-offset: -3px;
-    z-index: 2;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
 }
 
 /* COLOR ANALYSIS */
@@ -561,6 +597,10 @@ footer {
     #harmonyContainer {
         grid-template-columns: 1fr;
     }
+
+    .palette-scale {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 600px) {
@@ -583,8 +623,13 @@ footer {
         grid-template-columns: 1fr;
     }
 
-    .palette {
-        height: 75px;
+    .swatch-color,
+    .palette-scale .swatch-color {
+        height: 56px;
+    }
+
+    .swatch-hex {
+        font-size: 9px;
     }
 
     .export-button {
