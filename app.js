@@ -7,6 +7,7 @@ import {
     hsvToRgb,
     rgbToCmyk,
     cmykToRgb,
+    getTonalScale,
     getHarmonies,
     getRelativeLuminanceFromRgb,
     getContrastRatio
@@ -39,6 +40,8 @@ const elements = {
     imageUploadInput: document.getElementById("imageUploadInput"),
     chooseImageBtn: document.getElementById("chooseImageBtn"),
     clearImageBtn: document.getElementById("clearImageBtn"),
+
+    tonalScaleCount: document.getElementById("tonalScaleCount"),
 
     indexedPaletteSection: document.getElementById("indexedPaletteSection"),
     indexedPaletteTitle: document.getElementById("indexedPaletteTitle"),
@@ -764,10 +767,10 @@ async function exportIndexedPalettePng() {
 elements.exportPalettePngBtn.addEventListener("click", exportIndexedPalettePng);
 
 // ==========================================
-// HARMONY PALETTES
+// TONAL SCALE & HARMONY PALETTES
 // ==========================================
 
-function renderPalette(elementId, colors) {
+function renderPalette(elementId, colors, unitLabel = "COLORS") {
     const container = document.getElementById(elementId);
 
     if (!container) {
@@ -775,23 +778,46 @@ function renderPalette(elementId, colors) {
         return;
     }
 
+    const card = container.closest(".harmony-card");
+    const countLabel = card?.querySelector(".harmony-heading span");
+    if (countLabel) {
+        countLabel.textContent = `${colors.length} ${unitLabel}`;
+    }
+
     container.replaceChildren();
+
+    const fragment = document.createDocumentFragment();
 
     colors.forEach((color, index) => {
         const swatch = document.createElement("button");
-
         swatch.className = "palette-swatch";
         swatch.type = "button";
-        swatch.style.backgroundColor = color;
         swatch.title = `${color} — Click to select`;
         swatch.setAttribute("aria-label", `Select ${color}, color ${index + 1}`);
+
+        const colorBlock = document.createElement("span");
+        colorBlock.className = "swatch-color";
+        colorBlock.style.backgroundColor = color;
+
+        const hexLabel = document.createElement("span");
+        hexLabel.className = "swatch-hex";
+        hexLabel.textContent = color;
+
+        swatch.append(colorBlock, hexLabel);
 
         swatch.addEventListener("click", () => {
             updateColor(color);
         });
 
-        container.appendChild(swatch);
+        fragment.appendChild(swatch);
     });
+
+    container.appendChild(fragment);
+}
+
+function updateTonalScale(hex) {
+    const tones = getTonalScale(hex, 10);
+    renderPalette("tonalScale", tones, "TONES");
 }
 
 function updateHarmonies(hex) {
@@ -830,7 +856,7 @@ function updateColor(hex) {
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
     const nextHSV = rgbToHsv(rgb.r, rgb.g, rgb.b);
 
-    // Preserve previous hue on achromatic colors so the marker doesn't jump to 0°.
+    // Preserve previous hue on achromatic colors so the marker doesn't jump to 0 deg.
     if (nextHSV.s === 0) {
         nextHSV.h = currentHSV.h;
     }
@@ -877,6 +903,7 @@ function updateColor(hex) {
         drawImagePicker();
     }
 
+    updateTonalScale(normalizedHex);
     updateHarmonies(normalizedHex);
     updateAnalysis(rgb, normalizedHex);
 
