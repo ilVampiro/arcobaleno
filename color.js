@@ -1,6 +1,6 @@
 /*
  * Arcobaleno - Color Engine
- * Version 0.3.0
+ * Version 0.4.0
  */
 
 function clamp(value, min, max) {
@@ -220,55 +220,94 @@ export function rotateHue(hex, degrees) {
     return hslToHex(hsl.h + degrees, hsl.s, hsl.l);
 }
 
-// Build a 10-swatch palette from chord offsets + controlled tonal ramps
-function generateHarmony(hex, offsets, baseIndex = 0) {
+// 10-step tonal scale (deep shades -> active color -> light tints)
+export function getTonalScale(hex, count = 10) {
     const rgb = hexToRgb(hex);
     if (!rgb) return [];
 
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-    const lightnessRamp = [-16, -10, -5, 0, 6, 12, 18, -8, 8, 0];
-    const saturationRamp = [-6, -3, 0, 0, -4, -8, -12, 4, 2, 0];
+    const lightnessStops = [8, 15, 24, 34, 45, 57, 69, 80, 89, 95];
 
-    return offsets.map((offset, index) => {
-        if (index === baseIndex) {
+    return Array.from({ length: count }, (_, i) => {
+        const idx = Math.round((i / Math.max(1, count - 1)) * (lightnessStops.length - 1));
+        const targetL = lightnessStops[idx];
+        const satFactor = targetL < 50
+            ? 0.85 + (targetL / 50) * 0.15
+            : 1 - ((targetL - 50) / 50) * 0.45;
+        const sat = clamp(hsl.s * satFactor, 0, 100);
+
+        return hslToHex(hsl.h, sat, targetL);
+    });
+}
+
+// Build a palette from explicit { offset, light, sat } steps
+function generateHarmony(hex, steps) {
+    const rgb = hexToRgb(hex);
+    if (!rgb) return [];
+
+    const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+
+    return steps.map(({ offset, light = 0, sat = 0, isBase = false }) => {
+        if (isBase) {
             return rgbToHex(rgb.r, rgb.g, rgb.b);
         }
 
         const hue = normalizeHue(hsl.h + offset);
-        const sat = clamp(hsl.s + saturationRamp[index], 0, 100);
-        const light = clamp(hsl.l + lightnessRamp[index], 0, 100);
+        const s = clamp(hsl.s + sat, 0, 100);
+        const l = clamp(hsl.l + light, 0, 100);
 
-        return hslToHex(hue, sat, light);
+        return hslToHex(hue, s, l);
     });
 }
 
 export function getHarmonies(hex) {
     return {
-        complementary: generateHarmony(
-            hex,
-            [0, 0, 0, 0, 0, 180, 180, 180, 180, 180],
-            0
-        ),
-        analogous: generateHarmony(
-            hex,
-            [-30, -30, -15, -15, 0, 15, 15, 30, 30, 0],
-            4
-        ),
-        triadic: generateHarmony(
-            hex,
-            [0, 0, 0, 120, 120, 120, 240, 240, 240, 0],
-            0
-        ),
-        splitComplementary: generateHarmony(
-            hex,
-            [0, 0, 0, 150, 150, 210, 210, 150, 210, 0],
-            0
-        ),
-        tetradic: generateHarmony(
-            hex,
-            [0, 0, 90, 90, 180, 180, 270, 270, 90, 0],
-            0
-        )
+        // 2 hues x 3 tones (shade, base/pure, tint) = 6 swatches
+        complementary: generateHarmony(hex, [
+            { offset: 0, light: -14, sat: -4 },
+            { offset: 0, isBase: true },
+            { offset: 0, light: 14, sat: -6 },
+            { offset: 180, light: -14, sat: -4 },
+            { offset: 180, light: 0, sat: 0 },
+            { offset: 180, light: 14, sat: -6 }
+        ]),
+
+        // 5 neighboring hues x 1 tone = 5 swatches
+        analogous: generateHarmony(hex, [
+            { offset: -30 },
+            { offset: -15 },
+            { offset: 0, isBase: true },
+            { offset: 15 },
+            { offset: 30 }
+        ]),
+
+        // 3 hues x 2 tones = 6 swatches
+        triadic: generateHarmony(hex, [
+            { offset: 0, isBase: true },
+            { offset: 0, light: 14, sat: -6 },
+            { offset: 120 },
+            { offset: 120, light: -14, sat: -4 },
+            { offset: 240 },
+            { offset: 240, light: -14, sat: -4 }
+        ]),
+
+        // 3 hues x 2 tones = 6 swatches
+        splitComplementary: generateHarmony(hex, [
+            { offset: 0, isBase: true },
+            { offset: 0, light: 14, sat: -6 },
+            { offset: 150 },
+            { offset: 150, light: -14, sat: -4 },
+            { offset: 210 },
+            { offset: 210, light: -14, sat: -4 }
+        ]),
+
+        // 4 equidistant hues x 1 tone = 4 swatches
+        tetradic: generateHarmony(hex, [
+            { offset: 0, isBase: true },
+            { offset: 90 },
+            { offset: 180 },
+            { offset: 270 }
+        ])
     };
 }
 
