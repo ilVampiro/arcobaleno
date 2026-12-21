@@ -139,11 +139,42 @@
                     </div>
                 </div>
 
-                <div class="controls-panel">
-                    <div class="base-picker">
-                        <div class="base-picker-header">
+                <div class="controls-panel base-picker-launcher">
+                    <div class="base-picker-row">
+                        <div>
                             <span class="eyebrow">BASE COLOR PICKS</span>
-                            <span class="field-hint-inline">Fixed spectrum</span>
+                            <p class="base-picker-copy">Fixed primary, secondary &amp; tertiary swatches.</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="picker-pill-btn"
+                            id="basePickerBtn"
+                            aria-expanded="false"
+                            aria-controls="basePickerPopover"
+                        >
+                            <span class="rainbow-dot" aria-hidden="true"></span>
+                            <span>Spectrum picks</span>
+                        </button>
+                    </div>
+
+                    <div
+                        class="base-picker-popover"
+                        id="basePickerPopover"
+                        role="region"
+                        aria-label="Fixed base color picks"
+                        hidden
+                    >
+                        <div class="popover-header">
+                            <span class="eyebrow">FIXED SPECTRUM</span>
+                            <button
+                                type="button"
+                                class="popover-close"
+                                id="basePickerCloseBtn"
+                                aria-label="Close base color picks"
+                            >
+                                &times;
+                            </button>
                         </div>
 
                         <div class="rainbow-bar" aria-hidden="true"></div>
