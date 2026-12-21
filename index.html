@@ -110,18 +110,7 @@
                             </button>
                         </div>
                     </div>
-                </div>
 
-                <div class="preview-panel">
-                    <div class="color-preview" id="colorPreview"></div>
-
-                    <div class="preview-information">
-                        <span class="eyebrow">CURRENT COLOR</span>
-                        <strong id="currentHex">#7656D6</strong>
-                    </div>
-                </div>
-
-                <div class="controls-panel">
                     <div class="brightness-control" id="brightnessControl">
                         <label for="brightnessSlider">
                             Brightness
@@ -139,14 +128,55 @@
                             Brightness slider is disabled while sampling from an image.
                         </span>
                     </div>
+                </div>
 
-                    <div class="native-picker">
-                        <label for="colorPicker">Native color picker</label>
-                        <input
-                            type="color"
-                            id="colorPicker"
-                            value="#7656D6"
-                        >
+                <div class="preview-panel">
+                    <div class="color-preview" id="colorPreview"></div>
+
+                    <div class="preview-information">
+                        <span class="eyebrow">CURRENT COLOR</span>
+                        <strong id="currentHex">#7656D6</strong>
+                    </div>
+                </div>
+
+                <div class="controls-panel">
+                    <div class="base-picker">
+                        <div class="base-picker-header">
+                            <span class="eyebrow">BASE COLOR PICKS</span>
+                            <span class="field-hint-inline">Fixed spectrum</span>
+                        </div>
+
+                        <div class="rainbow-bar" aria-hidden="true"></div>
+
+                        <div class="base-group">
+                            <span class="base-group-label">Primary</span>
+                            <div class="base-swatch-row">
+                                <button type="button" class="base-swatch" data-base-hex="#FF0000" style="--swatch: #FF0000" title="Red (#FF0000)" aria-label="Select primary Red"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#00FF00" style="--swatch: #00FF00" title="Green (#00FF00)" aria-label="Select primary Green"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#0000FF" style="--swatch: #0000FF" title="Blue (#0000FF)" aria-label="Select primary Blue"></button>
+                            </div>
+                        </div>
+
+                        <div class="base-group">
+                            <span class="base-group-label">Secondary</span>
+                            <div class="base-swatch-row">
+                                <button type="button" class="base-swatch" data-base-hex="#FFFF00" style="--swatch: #FFFF00" title="Yellow (#FFFF00)" aria-label="Select secondary Yellow"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#00FFFF" style="--swatch: #00FFFF" title="Cyan (#00FFFF)" aria-label="Select secondary Cyan"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#FF00FF" style="--swatch: #FF00FF" title="Magenta (#FF00FF)" aria-label="Select secondary Magenta"></button>
+                            </div>
+                        </div>
+
+                        <div class="base-group">
+                            <span class="base-group-label">Tertiary</span>
+                            <div class="base-swatch-row tertiary">
+                                <button type="button" class="base-swatch" data-base-hex="#FF8000" style="--swatch: #FF8000" title="Orange (#FF8000)" aria-label="Select tertiary Orange"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#80FF00" style="--swatch: #80FF00" title="Chartreuse (#80FF00)" aria-label="Select tertiary Chartreuse"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#00FF80" style="--swatch: #00FF80" title="Spring Green (#00FF80)" aria-label="Select tertiary Spring Green"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#0080FF" style="--swatch: #0080FF" title="Azure (#0080FF)" aria-label="Select tertiary Azure"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#8000FF" style="--swatch: #8000FF" title="Violet (#8000FF)" aria-label="Select tertiary Violet"></button>
+                                <button type="button" class="base-swatch" data-base-hex="#FF0080" style="--swatch: #FF0080" title="Rose (#FF0080)" aria-label="Select tertiary Rose"></button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -243,134 +273,152 @@
             </article>
         </section>
 
-        <!-- COLOR CONVERSIONS -->
-        <section class="conversion-section">
-            <div class="section-heading">
+    </main>
+
+    <!-- FLOATING INSPECTOR (CONVERSIONS + CONTRAST) -->
+    <div class="floating-inspector">
+        <aside
+            class="inspector-panel"
+            id="inspectorPanel"
+            role="dialog"
+            aria-label="Color conversions and contrast analysis"
+            aria-modal="false"
+            hidden
+        >
+            <div class="inspector-header">
                 <div>
-                    <h2>Color conversions</h2>
-                    <p>Edit any color model to update the entire laboratory.</p>
+                    <h2>Inspector</h2>
+                    <span class="eyebrow">CONVERSIONS &amp; CONTRAST</span>
+                </div>
+                <button
+                    type="button"
+                    class="inspector-close"
+                    id="inspectorCloseBtn"
+                    aria-label="Close inspector"
+                >
+                    &times;
+                </button>
+            </div>
+
+            <div class="inspector-body">
+                <div class="inspector-group">
+                    <div class="conversion-row">
+                        <div class="conversion-heading">
+                            <h3>HEX</h3>
+                            <button type="button" class="copy-button" data-copy="hexInput">Copy</button>
+                        </div>
+                        <input
+                            id="hexInput"
+                            type="text"
+                            value="#7656D6"
+                            maxlength="7"
+                            spellcheck="false"
+                            autocapitalize="off"
+                            autocorrect="off"
+                            aria-label="HEX color"
+                        >
+                    </div>
+
+                    <div class="conversion-row">
+                        <div class="conversion-heading">
+                            <h3>RGB</h3>
+                            <button type="button" class="copy-button" data-copy="rgbInput">Copy</button>
+                        </div>
+                        <input
+                            id="rgbInput"
+                            type="text"
+                            value="118, 86, 214"
+                            spellcheck="false"
+                            autocapitalize="off"
+                            autocorrect="off"
+                            aria-label="RGB values"
+                        >
+                    </div>
+
+                    <div class="conversion-row">
+                        <div class="conversion-heading">
+                            <h3>HSL</h3>
+                            <button type="button" class="copy-button" data-copy="hslInput">Copy</button>
+                        </div>
+                        <input
+                            id="hslInput"
+                            type="text"
+                            value="254, 60, 59"
+                            spellcheck="false"
+                            autocapitalize="off"
+                            autocorrect="off"
+                            aria-label="HSL values"
+                        >
+                    </div>
+
+                    <div class="conversion-row">
+                        <div class="conversion-heading">
+                            <h3>HSV</h3>
+                            <button type="button" class="copy-button" data-copy="hsvInput">Copy</button>
+                        </div>
+                        <input
+                            id="hsvInput"
+                            type="text"
+                            value="254, 60, 84"
+                            spellcheck="false"
+                            autocapitalize="off"
+                            autocorrect="off"
+                            aria-label="HSV values"
+                        >
+                    </div>
+
+                    <div class="conversion-row">
+                        <div class="conversion-heading">
+                            <h3>CMYK</h3>
+                            <button type="button" class="copy-button" data-copy="cmykInput">Copy</button>
+                        </div>
+                        <input
+                            id="cmykInput"
+                            type="text"
+                            value="45, 60, 0, 16"
+                            spellcheck="false"
+                            autocapitalize="off"
+                            autocorrect="off"
+                            aria-label="CMYK values"
+                        >
+                    </div>
+
+                    <p class="conversion-note">
+                        CMYK uses a mathematical RGB approximation. Print output depends on the active color profile.
+                    </p>
+                </div>
+
+                <div class="inspector-divider"></div>
+
+                <div class="analysis-compact">
+                    <div class="analysis-tile">
+                        <span class="eyebrow">LUMINANCE</span>
+                        <strong id="luminanceValue">0.0000</strong>
+                    </div>
+                    <div class="analysis-tile">
+                        <span class="eyebrow">VS WHITE</span>
+                        <strong id="whiteContrast">1.00:1</strong>
+                    </div>
+                    <div class="analysis-tile">
+                        <span class="eyebrow">VS BLACK</span>
+                        <strong id="blackContrast">1.00:1</strong>
+                    </div>
                 </div>
             </div>
+        </aside>
 
-            <div class="conversion-grid">
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>HEX</h3>
-                        <button class="copy-button" data-copy="hexInput">Copy</button>
-                    </div>
-                    <input
-                        id="hexInput"
-                        type="text"
-                        value="#7656D6"
-                        maxlength="7"
-                        spellcheck="false"
-                        autocapitalize="off"
-                        autocorrect="off"
-                        aria-label="HEX color"
-                    >
-                </article>
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>RGB</h3>
-                        <button class="copy-button" data-copy="rgbInput">Copy</button>
-                    </div>
-                    <input
-                        id="rgbInput"
-                        type="text"
-                        value="118, 86, 214"
-                        spellcheck="false"
-                        autocapitalize="off"
-                        autocorrect="off"
-                        aria-label="RGB values"
-                    >
-                    <span class="field-hint">Red, Green, Blue (0-255)</span>
-                </article>
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>HSL</h3>
-                        <button class="copy-button" data-copy="hslInput">Copy</button>
-                    </div>
-                    <input
-                        id="hslInput"
-                        type="text"
-                        value="254, 60, 59"
-                        spellcheck="false"
-                        autocapitalize="off"
-                        autocorrect="off"
-                        aria-label="HSL values"
-                    >
-                    <span class="field-hint">Hue, Saturation, Lightness</span>
-                </article>
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>HSV</h3>
-                        <button class="copy-button" data-copy="hsvInput">Copy</button>
-                    </div>
-                    <input
-                        id="hsvInput"
-                        type="text"
-                        value="254, 60, 84"
-                        spellcheck="false"
-                        autocapitalize="off"
-                        autocorrect="off"
-                        aria-label="HSV values"
-                    >
-                    <span class="field-hint">Hue, Saturation, Value</span>
-                </article>
-
-                <article class="conversion-card">
-                    <div class="conversion-heading">
-                        <h3>CMYK</h3>
-                        <button class="copy-button" data-copy="cmykInput">Copy</button>
-                    </div>
-                    <input
-                        id="cmykInput"
-                        type="text"
-                        value="45, 60, 0, 16"
-                        spellcheck="false"
-                        autocapitalize="off"
-                        autocorrect="off"
-                        aria-label="CMYK values"
-                    >
-                    <span class="field-hint">Cyan, Magenta, Yellow, Key</span>
-                </article>
-
-            </div>
-
-            <p class="conversion-note">
-                CMYK values use a basic mathematical RGB conversion.
-                Actual print output depends on the selected color profile.
-            </p>
-        </section>
-
-        <!-- COLOR ANALYSIS -->
-        <section class="analysis-section">
-            <h2>Color analysis</h2>
-            <p>Relative luminance and accessibility contrast.</p>
-
-            <div class="analysis-grid">
-                <article class="analysis-card">
-                    <span class="eyebrow">RELATIVE LUMINANCE</span>
-                    <strong id="luminanceValue">0.0000</strong>
-                </article>
-
-                <article class="analysis-card">
-                    <span class="eyebrow">CONTRAST AGAINST WHITE</span>
-                    <strong id="whiteContrast">1.00:1</strong>
-                </article>
-
-                <article class="analysis-card">
-                    <span class="eyebrow">CONTRAST AGAINST BLACK</span>
-                    <strong id="blackContrast">1.00:1</strong>
-                </article>
-            </div>
-        </section>
-
-    </main>
+        <button
+            type="button"
+            class="inspector-fab"
+            id="inspectorFab"
+            aria-expanded="false"
+            aria-controls="inspectorPanel"
+            title="Open conversions and contrast inspector"
+        >
+            <span class="fab-dot" id="fabColorDot" aria-hidden="true"></span>
+            <span>Data &amp; Contrast</span>
+        </button>
+    </div>
 
     <footer>
         <span>ARCOBALENO</span>
