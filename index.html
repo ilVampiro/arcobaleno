@@ -268,21 +268,21 @@
 
         </div>
 
-        <!-- VIEW 2: PALETTES (IMAGE ANALYZER & PALETTE IMPORTER) -->
+        <!-- VIEW 2: PALETTES (IMAGE ANALYZER ONLY) -->
         <div id="view-palettes" data-view-panel="palettes" hidden>
 
             <section class="palette-analyzer-section">
                 <div class="section-heading">
                     <div>
-                        <h2>Image &amp; palette analyzer</h2>
-                        <p>Sample pixels from images or load .gpl and .act palettes directly.</p>
+                        <h2>Image color analyzer</h2>
+                        <p>Sample pixels directly and quantize images into an indexed palette.</p>
                     </div>
                 </div>
 
                 <div class="palette-analyzer-layout">
                     <div class="selector-panel">
                         <div class="selector-header">
-                            <h3>Image / Palette loader</h3>
+                            <h3>Image sampler</h3>
                         </div>
 
                         <div class="image-picker-panel" id="imagePickerPanel">
@@ -296,18 +296,18 @@
                             ></canvas>
 
                             <div class="image-empty-state" id="imageEmptyState">
-                                <p>Load a local image to sample colors, or import a .gpl / .act palette file.</p>
+                                <p>Load a local image to sample colors directly from it.</p>
                             </div>
 
                             <div class="image-actions">
                                 <input
                                     type="file"
                                     id="imageUploadInput"
-                                    accept="image/*,.gpl,.act"
+                                    accept="image/*"
                                     hidden
                                 >
                                 <button type="button" class="action-button" id="chooseImageBtn">
-                                    Choose file
+                                    Choose image
                                 </button>
                                 <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
                                     Clear
@@ -331,20 +331,12 @@
                 <div class="section-heading indexed-heading">
                     <div>
                         <h2 id="indexedPaletteTitle">Indexed palette</h2>
-                        <p id="indexedPaletteMeta">Extracted from the loaded file. Tap any swatch to select it.</p>
+                        <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
                     </div>
 
-                    <div class="export-actions">
-                        <button type="button" class="action-button export-button" id="exportPalettePngBtn">
-                            Export PNG
-                        </button>
-                        <button type="button" class="action-button secondary export-button" id="exportPaletteGplBtn">
-                            Export GPL
-                        </button>
-                        <button type="button" class="action-button secondary export-button" id="exportPaletteActBtn">
-                            Export ACT
-                        </button>
-                    </div>
+                    <button type="button" class="action-button export-button" id="exportPalettePngBtn">
+                        Export PNG
+                    </button>
                 </div>
 
                 <article class="harmony-card indexed-card">
@@ -378,12 +370,6 @@
                         <p><strong>AA Normal Text:</strong> At least 4.5:1 against background.</p>
                         <p><strong>AA Large Text / UI:</strong> At least 3.0:1.</p>
                         <p><strong>AAA Normal Text:</strong> At least 7.0:1.</p>
-                    </article>
-
-                    <article class="harmony-card ref-card">
-                        <h3>Palette Formats</h3>
-                        <p><strong>.GPL:</strong> GIMP Palette text format (supported by Aseprite, Krita, Inkscape).</p>
-                        <p><strong>.ACT:</strong> Adobe Color Table binary format (up to 256 RGB colors).</p>
                     </article>
 
                     <article class="harmony-card ref-card">
