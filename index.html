@@ -21,19 +21,14 @@
             <span>COLOR LABORATORY</span>
         </div>
 
-        <nav class="main-nav" aria-label="Primary">
-            <button type="button" class="nav-item nav-button active" id="navStudioBtn" aria-current="page">
-                Color Studio
-            </button>
-            <button type="button" class="nav-item nav-button" id="navPalettesBtn">
-                Palettes
-            </button>
+        <nav class="main-nav">
+            <span class="nav-item active">Color Studio</span>
+            <span class="nav-item">Palettes</span>
             <span class="nav-item">Reference</span>
         </nav>
     </header>
 
-    <!-- VIEW 1: COLOR STUDIO -->
-    <main class="app-container" id="studioView">
+    <main class="app-container">
 
         <!-- COLOR EXPLORER -->
         <section class="color-section">
@@ -49,6 +44,27 @@
                 <div class="selector-panel">
                     <div class="selector-header">
                         <h3 id="selectorTitle">Color wheel</h3>
+
+                        <div class="mode-toggle" role="tablist" aria-label="Color selector mode">
+                            <button
+                                type="button"
+                                class="mode-button active"
+                                id="wheelModeBtn"
+                                role="tab"
+                                aria-selected="true"
+                            >
+                                Wheel
+                            </button>
+                            <button
+                                type="button"
+                                class="mode-button"
+                                id="imageModeBtn"
+                                role="tab"
+                                aria-selected="false"
+                            >
+                                Image
+                            </button>
+                        </div>
                     </div>
 
                     <canvas
@@ -65,6 +81,36 @@
                         aria-valuetext="254 degrees hue, 60% saturation, 84% value"
                     ></canvas>
 
+                    <div class="image-picker-panel" id="imagePickerPanel" hidden>
+                        <canvas
+                            id="imagePickerCanvas"
+                            width="320"
+                            height="320"
+                            tabindex="0"
+                            aria-label="Image color picker. Click, drag, or use arrow keys to sample a pixel color."
+                            hidden
+                        ></canvas>
+
+                        <div class="image-empty-state" id="imageEmptyState">
+                            <p>Load a local image to sample colors directly from it.</p>
+                        </div>
+
+                        <div class="image-actions">
+                            <input
+                                type="file"
+                                id="imageUploadInput"
+                                accept="image/*"
+                                hidden
+                            >
+                            <button type="button" class="action-button" id="chooseImageBtn">
+                                Choose image
+                            </button>
+                            <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="brightness-control" id="brightnessControl">
                         <label for="brightnessSlider">
                             Brightness
@@ -78,6 +124,9 @@
                             max="100"
                             value="84"
                         >
+                        <span class="field-hint" id="brightnessHint" hidden>
+                            Brightness slider is disabled while sampling from an image.
+                        </span>
                     </div>
                 </div>
 
@@ -237,70 +286,7 @@
             </div>
         </section>
 
-    </main>
-
-    <!-- VIEW 2: PALETTES (IMAGE PICKER + 256 INDEXED PALETTE) -->
-    <main class="app-container" id="palettesView" hidden>
-
-        <section class="color-section">
-            <div class="section-heading">
-                <div>
-                    <h2>Image palettes</h2>
-                    <p>Sample pixels from a local image and export a 256-color indexed palette.</p>
-                </div>
-            </div>
-
-            <div class="color-workspace">
-
-                <div class="selector-panel">
-                    <div class="selector-header">
-                        <h3>Image picker</h3>
-                    </div>
-
-                    <div class="image-picker-panel" id="imagePickerPanel">
-                        <canvas
-                            id="imagePickerCanvas"
-                            width="320"
-                            height="320"
-                            tabindex="0"
-                            aria-label="Image color picker. Click, drag, or use arrow keys to sample a pixel color."
-                            hidden
-                        ></canvas>
-
-                        <div class="image-empty-state" id="imageEmptyState">
-                            <p>Load a local image to sample colors and generate an indexed palette.</p>
-                        </div>
-
-                        <div class="image-actions">
-                            <input
-                                type="file"
-                                id="imageUploadInput"
-                                accept="image/*"
-                                hidden
-                            >
-                            <button type="button" class="action-button" id="chooseImageBtn">
-                                Choose image
-                            </button>
-                            <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
-                                Clear
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="preview-panel">
-                    <div class="color-preview" id="paletteColorPreview"></div>
-
-                    <div class="preview-information">
-                        <span class="eyebrow">CURRENT COLOR</span>
-                        <strong id="paletteCurrentHex">#7656D6</strong>
-                        <button type="button" class="copy-button" id="copyPaletteHexBtn">Copy</button>
-                    </div>
-                </div>
-
-            </div>
-        </section>
-
+        <!-- INDEXED PALETTE (IMAGE MODE) -->
         <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
             <div class="section-heading indexed-heading">
                 <div>
@@ -321,7 +307,7 @@
     </main>
 
     <!-- FLOATING INSPECTOR (CONVERSIONS + CONTRAST) -->
-    <div class="floating-inspector" id="floatingInspector">
+    <div class="floating-inspector">
         <aside
             class="inspector-panel"
             id="inspectorPanel"
