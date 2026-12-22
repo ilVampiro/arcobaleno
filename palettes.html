@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#17191f">
+    <meta name="description" content="Arcobaleno - Image color sampling and 256-color indexed palettes">
+
+    <title>Palettes — Arcobaleno</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="palettes.js"></script>
+</head>
+
+<body>
+
+    <header class="app-header">
+        <div class="brand">
+            <h1>Arcobaleno</h1>
+            <span>COLOR LABORATORY</span>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary">
+            <a class="nav-item" href="index.html">Color Studio</a>
+            <a class="nav-item active" href="palettes.html" aria-current="page">Palettes</a>
+            <span class="nav-item">Reference</span>
+        </nav>
+    </header>
+
+    <main class="app-container">
+
+        <section class="color-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Image palettes</h2>
+                    <p>Load a local image to sample pixels and quantize up to 256 indexed colors.</p>
+                </div>
+            </div>
+
+            <div class="color-workspace">
+
+                <div class="selector-panel">
+                    <div class="selector-header">
+                        <h3>Image picker</h3>
+                    </div>
+
+                    <div class="image-picker-panel" id="imagePickerPanel">
+                        <canvas
+                            id="imagePickerCanvas"
+                            width="320"
+                            height="320"
+                            tabindex="0"
+                            aria-label="Image color picker. Click, drag, or use arrow keys to sample a pixel color."
+                            hidden
+                        ></canvas>
+
+                        <div class="image-empty-state" id="imageEmptyState">
+                            <p>Load a local image to sample colors and generate an indexed palette.</p>
+                        </div>
+
+                        <div class="image-actions">
+                            <input
+                                type="file"
+                                id="imageUploadInput"
+                                accept="image/*"
+                                hidden
+                            >
+                            <button type="button" class="action-button" id="chooseImageBtn">
+                                Choose image
+                            </button>
+                            <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="preview-panel">
+                    <div class="color-preview" id="sampledPreview"></div>
+
+                    <div class="preview-information">
+                        <span class="eyebrow">SAMPLED COLOR</span>
+                        <strong id="sampledHex">#7656D6</strong>
+                        <button type="button" class="copy-button" id="copySampledHexBtn">Copy</button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- INDEXED PALETTE -->
+        <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
+            <div class="section-heading indexed-heading">
+                <div>
+                    <h2 id="indexedPaletteTitle">Indexed palette</h2>
+                    <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
+                </div>
+
+                <button type="button" class="action-button export-button" id="exportPalettePngBtn">
+                    Export PNG
+                </button>
+            </div>
+
+            <article class="harmony-card indexed-card">
+                <div class="indexed-palette-grid" id="indexedPaletteGrid" role="list" aria-label="Indexed colors"></div>
+            </article>
+        </section>
+
+    </main>
+
+    <footer>
+        <span>ARCOBALENO</span>
+        <span>Color exploration, without limits.</span>
+    </footer>
+
+</body>
+</html>
