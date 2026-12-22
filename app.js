@@ -32,6 +32,7 @@ const elements = {
     paletteCurrentHex: document.getElementById("paletteCurrentHex"),
     fabColorDot: document.getElementById("fabColorDot"),
 
+    selectorTitle: document.getElementById("selectorTitle"),
     wheel: document.getElementById("colorWheel"),
 
     imagePickerPanel: document.getElementById("imagePickerPanel"),
@@ -74,9 +75,10 @@ for (const [name, element] of Object.entries(elements)) {
 
 const navButtons = Array.from(document.querySelectorAll("[data-view]"));
 const viewPanels = Array.from(document.querySelectorAll("[data-view-panel]"));
+const shapeButtons = Array.from(document.querySelectorAll("[data-wheel-shape]"));
 
 // ==========================================
-// COLOR WHEEL STATE (HiDPI + LUT)
+// COLOR SELECTOR STATE (HiDPI + LUT)
 // ==========================================
 
 const wheel = elements.wheel;
@@ -95,12 +97,17 @@ wheel.height = wheelSize;
 
 const wheelCenter = wheelSize / 2;
 const wheelRadius = wheelCenter - 8 * DPR;
+const ringInnerRadius = wheelRadius * 0.78;
 
 const wheelCache = document.createElement("canvas");
 wheelCache.width = wheelSize;
 wheelCache.height = wheelSize;
-
 const cacheCtx = wheelCache.getContext("2d");
+
+const innerCache = document.createElement("canvas");
+innerCache.width = wheelSize;
+innerCache.height = wheelSize;
+const innerCtx = innerCache.getContext("2d");
 
 const pixelCount = wheelSize * wheelSize;
 const lutSector = new Float32Array(pixelCount);
@@ -146,8 +153,10 @@ let currentHSV = {
     v: 84
 };
 
+let wheelShape = "wheel"; // "wheel" | "triangle" | "square"
 let cachedBrightness = null;
-let wheelDragging = false;
+let cachedInnerHue = null;
+let wheelDragTarget = null; // null | "wheel" | "ring" | "inner"
 let brightnessScrubbing = false;
 
 // ==========================================
@@ -347,7 +356,38 @@ document.querySelectorAll("[data-base-hex]").forEach(button => {
 });
 
 // ==========================================
-// COLOR WHEEL RENDERING
+// WHEEL SHAPE SWITCHING (WHEEL / TRIANGLE / SQUARE)
+// ==========================================
+
+function setWheelShape(shape) {
+    wheelShape = shape;
+    cachedInnerHue = null;
+
+    shapeButtons.forEach(btn => {
+        const isActive = btn.dataset.wheelShape === shape;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-pressed", String(isActive));
+    });
+
+    if (shape === "wheel") {
+        elements.selectorTitle.textContent = "Color wheel";
+    } else if (shape === "triangle") {
+        elements.selectorTitle.textContent = "Color triangle";
+    } else {
+        elements.selectorTitle.textContent = "Color square";
+    }
+
+    drawWheel();
+}
+
+shapeButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+        setWheelShape(btn.dataset.wheelShape);
+    });
+});
+
+// ==========================================
+// COLOR WHEEL & SHAPE RENDERING
 // ==========================================
 
 function buildWheel(brightnessValue) {
@@ -390,30 +430,183 @@ function buildWheel(brightnessValue) {
     cachedBrightness = brightnessValue;
 }
 
-function drawWheel() {
-    const targetBrightness = brightnessScrubbing
-        ? Math.round(currentHSV.v / 2) * 2
-        : currentHSV.v;
+function drawHueRing(targetCtx) {
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.arc(wheelCenter, wheelCenter, wheelRadius, 0, Math.PI * 2);
+    targetCtx.arc(wheelCenter, wheelCenter, ringInnerRadius, 0, Math.PI * 2, true);
+    targetCtx.clip();
 
-    if (cachedBrightness !== targetBrightness) {
-        buildWheel(targetBrightness);
+    const segments = 360;
+    for (let deg = 0; deg < segments; deg++) {
+        const startAngle = ((deg - 0.6) - 90) * Math.PI / 180;
+        const endAngle = ((deg + 0.6) - 90) * Math.PI / 180;
+        const rgb = hsvToRgb(deg, 100, 100);
+        targetCtx.beginPath();
+        targetCtx.moveTo(wheelCenter, wheelCenter);
+        targetCtx.arc(wheelCenter, wheelCenter, wheelRadius + 1, startAngle, endAngle);
+        targetCtx.closePath();
+        targetCtx.fillStyle = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+        targetCtx.fill();
     }
 
+    targetCtx.restore();
+}
+
+function getTriangleVertices(hueDeg) {
+    const baseAngle = (hueDeg - 90) * Math.PI / 180;
+    const r = ringInnerRadius * 0.94;
+    const hueVertex = {
+        x: wheelCenter + Math.cos(baseAngle) * r,
+        y: wheelCenter + Math.sin(baseAngle) * r
+    };
+    const whiteVertex = {
+        x: wheelCenter + Math.cos(baseAngle + (Math.PI * 2) / 3) * r,
+        y: wheelCenter + Math.sin(baseAngle + (Math.PI * 2) / 3) * r
+    };
+    const blackVertex = {
+        x: wheelCenter + Math.cos(baseAngle - (Math.PI * 2) / 3) * r,
+        y: wheelCenter + Math.sin(baseAngle - (Math.PI * 2) / 3) * r
+    };
+    return { hueVertex, whiteVertex, blackVertex };
+}
+
+function getSquareBounds() {
+    const half = ringInnerRadius * 0.68;
+    return {
+        left: wheelCenter - half,
+        top: wheelCenter - half,
+        size: half * 2
+    };
+}
+
+function buildInnerCache(hueDeg, shape) {
+    innerCtx.clearRect(0, 0, wheelSize, wheelSize);
+    drawHueRing(innerCtx);
+
+    if (shape === "triangle") {
+        const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(hueDeg);
+        const pureRgb = hsvToRgb(hueDeg, 100, 100);
+
+        innerCtx.save();
+        innerCtx.beginPath();
+        innerCtx.moveTo(hueVertex.x, hueVertex.y);
+        innerCtx.lineTo(whiteVertex.x, whiteVertex.y);
+        innerCtx.lineTo(blackVertex.x, blackVertex.y);
+        innerCtx.closePath();
+        innerCtx.clip();
+
+        // Base fill: pure hue -> white
+        const baseGrad = innerCtx.createLinearGradient(
+            whiteVertex.x,
+            whiteVertex.y,
+            hueVertex.x,
+            hueVertex.y
+        );
+        baseGrad.addColorStop(0, "#FFFFFF");
+        baseGrad.addColorStop(1, `rgb(${pureRgb.r}, ${pureRgb.g}, ${pureRgb.b})`);
+        innerCtx.fillStyle = baseGrad;
+        innerCtx.fillRect(0, 0, wheelSize, wheelSize);
+
+        // Overlay: transparent -> black toward the black vertex
+        const midHueWhite = {
+            x: (hueVertex.x + whiteVertex.x) / 2,
+            y: (hueVertex.y + whiteVertex.y) / 2
+        };
+        const blackGrad = innerCtx.createLinearGradient(
+            midHueWhite.x,
+            midHueWhite.y,
+            blackVertex.x,
+            blackVertex.y
+        );
+        blackGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+        blackGrad.addColorStop(1, "#000000");
+        innerCtx.fillStyle = blackGrad;
+        innerCtx.fillRect(0, 0, wheelSize, wheelSize);
+        innerCtx.restore();
+    } else if (shape === "square") {
+        const { left, top, size } = getSquareBounds();
+        const pureRgb = hsvToRgb(hueDeg, 100, 100);
+
+        innerCtx.save();
+        innerCtx.beginPath();
+        innerCtx.rect(left, top, size, size);
+        innerCtx.clip();
+
+        const satGrad = innerCtx.createLinearGradient(left, top, left + size, top);
+        satGrad.addColorStop(0, "#FFFFFF");
+        satGrad.addColorStop(1, `rgb(${pureRgb.r}, ${pureRgb.g}, ${pureRgb.b})`);
+        innerCtx.fillStyle = satGrad;
+        innerCtx.fillRect(left, top, size, size);
+
+        const valGrad = innerCtx.createLinearGradient(left, top, left, top + size);
+        valGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+        valGrad.addColorStop(1, "#000000");
+        innerCtx.fillStyle = valGrad;
+        innerCtx.fillRect(left, top, size, size);
+        innerCtx.restore();
+    }
+
+    cachedInnerHue = hueDeg;
+}
+
+function drawWheel() {
     ctx.clearRect(0, 0, wheelSize, wheelSize);
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(wheelCenter, wheelCenter, wheelRadius + 0.5 * DPR, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(wheelCache, 0, 0);
-    ctx.restore();
+    if (wheelShape === "wheel") {
+        const targetBrightness = brightnessScrubbing
+            ? Math.round(currentHSV.v / 2) * 2
+            : currentHSV.v;
 
-    const angle = (currentHSV.h - 90) * Math.PI / 180;
-    const distance = (currentHSV.s / 100) * wheelRadius;
-    const x = wheelCenter + Math.cos(angle) * distance;
-    const y = wheelCenter + Math.sin(angle) * distance;
+        if (cachedBrightness !== targetBrightness) {
+            buildWheel(targetBrightness);
+        }
 
-    drawMarker(ctx, x, y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(wheelCenter, wheelCenter, wheelRadius + 0.5 * DPR, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(wheelCache, 0, 0);
+        ctx.restore();
+
+        const angle = (currentHSV.h - 90) * Math.PI / 180;
+        const distance = (currentHSV.s / 100) * wheelRadius;
+        const x = wheelCenter + Math.cos(angle) * distance;
+        const y = wheelCenter + Math.sin(angle) * distance;
+        drawMarker(ctx, x, y);
+    } else {
+        const roundedHue = Math.round(normalizeHue(currentHSV.h));
+        if (cachedInnerHue !== roundedHue) {
+            buildInnerCache(roundedHue, wheelShape);
+        }
+        ctx.drawImage(innerCache, 0, 0);
+
+        // Hue ring marker
+        const ringMid = (wheelRadius + ringInnerRadius) / 2;
+        const hueRad = (currentHSV.h - 90) * Math.PI / 180;
+        const hx = wheelCenter + Math.cos(hueRad) * ringMid;
+        const hy = wheelCenter + Math.sin(hueRad) * ringMid;
+        drawMarker(ctx, hx, hy);
+
+        // Inner SV marker
+        if (wheelShape === "triangle") {
+            const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(currentHSV.h);
+            const s = currentHSV.s / 100;
+            const v = currentHSV.v / 100;
+            const wHue = v * s;
+            const wWhite = v * (1 - s);
+            const wBlack = 1 - v;
+            const sx = wHue * hueVertex.x + wWhite * whiteVertex.x + wBlack * blackVertex.x;
+            const sy = wHue * hueVertex.y + wWhite * whiteVertex.y + wBlack * blackVertex.y;
+            drawMarker(ctx, sx, sy);
+        } else {
+            const { left, top, size } = getSquareBounds();
+            const sx = left + (currentHSV.s / 100) * size;
+            const sy = top + (1 - currentHSV.v / 100) * size;
+            drawMarker(ctx, sx, sy);
+        }
+    }
+
     updateWheelAria();
 }
 
@@ -430,47 +623,84 @@ function updateWheelAria() {
 }
 
 // ==========================================
-// COLOR WHEEL INTERACTION
+// COLOR WHEEL & SHAPE INTERACTION
 // ==========================================
 
-function selectWheelPosition(event) {
+function pointInTriangle(px, py, a, b, c) {
+    const area = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+    const wA = ((b.y - c.y) * (px - c.x) + (c.x - b.x) * (py - c.y)) / area;
+    const wB = ((c.y - a.y) * (px - c.x) + (a.x - c.x) * (py - c.y)) / area;
+    const wC = 1 - wA - wB;
+    return { wA, wB, wC, inside: wA >= -0.02 && wB >= -0.02 && wC >= -0.02 };
+}
+
+function selectWheelPosition(event, isInitialPress = false) {
     const rect = wheel.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
-    const scaleX = wheelSize / rect.width;
-    const scaleY = wheelSize / rect.height;
-
-    const x = (event.clientX - rect.left) * scaleX;
-    const y = (event.clientY - rect.top) * scaleY;
+    const x = (event.clientX - rect.left) * (wheelSize / rect.width);
+    const y = (event.clientY - rect.top) * (wheelSize / rect.height);
 
     const dx = x - wheelCenter;
     const dy = y - wheelCenter;
+    const distance = Math.sqrt(dx * dx + dy * dy);
 
-    const rawDistance = Math.sqrt(dx * dx + dy * dy);
-    const distance = clamp(rawDistance, 0, wheelRadius);
+    if (wheelShape === "wheel") {
+        const clampedDist = clamp(distance, 0, wheelRadius);
+        currentHSV.s = clamp((clampedDist / wheelRadius) * 100, 0, 100);
+        currentHSV.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+    } else {
+        if (isInitialPress) {
+            if (distance >= ringInnerRadius) {
+                wheelDragTarget = "ring";
+            } else {
+                wheelDragTarget = "inner";
+            }
+        }
 
-    currentHSV.s = clamp((distance / wheelRadius) * 100, 0, 100);
-    currentHSV.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+        if (wheelDragTarget === "ring") {
+            currentHSV.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+        } else if (wheelShape === "triangle") {
+            const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(currentHSV.h);
+            let { wA, wB, wC } = pointInTriangle(x, y, hueVertex, whiteVertex, blackVertex);
+            wA = Math.max(0, wA);
+            wB = Math.max(0, wB);
+            wC = Math.max(0, wC);
+            const sum = wA + wB + wC || 1;
+            wA /= sum;
+            wB /= sum;
+            wC /= sum;
+
+            const v = clamp(wA + wB, 0, 1);
+            const s = v <= 0.0001 ? currentHSV.s : clamp((wA / v) * 100, 0, 100);
+            currentHSV.v = v * 100;
+            currentHSV.s = s;
+        } else {
+            const { left, top, size } = getSquareBounds();
+            currentHSV.s = clamp(((x - left) / size) * 100, 0, 100);
+            currentHSV.v = clamp((1 - (y - top) / size) * 100, 0, 100);
+        }
+    }
 
     const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
     updateColor(rgbObjectToHex(rgb));
 }
 
 wheel.addEventListener("pointerdown", event => {
-    wheelDragging = true;
+    wheelDragTarget = "wheel";
     wheel.setPointerCapture(event.pointerId);
-    selectWheelPosition(event);
+    selectWheelPosition(event, true);
 });
 
 wheel.addEventListener("pointermove", event => {
-    if (wheelDragging) {
-        selectWheelPosition(event);
+    if (wheelDragTarget) {
+        selectWheelPosition(event, false);
     }
 });
 
 const stopWheelDrag = () => {
-    if (!wheelDragging) return;
-    wheelDragging = false;
+    if (!wheelDragTarget) return;
+    wheelDragTarget = null;
     drawWheel();
 };
 
@@ -598,11 +828,8 @@ function selectImagePosition(event) {
     const rect = imageCanvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
-    const scaleX = wheelSize / rect.width;
-    const scaleY = wheelSize / rect.height;
-
-    const x = (event.clientX - rect.left) * scaleX;
-    const y = (event.clientY - rect.top) * scaleY;
+    const x = (event.clientX - rect.left) * (wheelSize / rect.width);
+    const y = (event.clientY - rect.top) * (wheelSize / rect.height);
 
     imageCursor.x = clamp((x - imageDrawRect.x) / Math.max(1, imageDrawRect.width - 1), 0, 1);
     imageCursor.y = clamp((y - imageDrawRect.y) / Math.max(1, imageDrawRect.height - 1), 0, 1);
