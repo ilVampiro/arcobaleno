@@ -619,9 +619,15 @@ input[type="range"] {
     gap: 14px;
 }
 
+.export-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .export-button {
     flex: 0 0 auto;
-    min-width: 120px;
+    min-width: 112px;
 }
 
 .indexed-card {
