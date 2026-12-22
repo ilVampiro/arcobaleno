@@ -12,23 +12,6 @@
     --accent: #a18aff;
     --danger: #ff6b6b;
 
-    --spectrum-gradient: linear-gradient(
-        90deg,
-        #FF0000 0%,
-        #FF8000 8.33%,
-        #FFFF00 16.66%,
-        #80FF00 25%,
-        #00FF00 33.33%,
-        #00FF80 41.66%,
-        #00FFFF 50%,
-        #0080FF 58.33%,
-        #0000FF 66.66%,
-        #8000FF 75%,
-        #FF00FF 83.33%,
-        #FF0080 91.66%,
-        #FF0000 100%
-    );
-
     font-family: Inter, system-ui, sans-serif;
 }
 
@@ -182,6 +165,40 @@ p {
     flex-wrap: wrap;
 }
 
+.mode-toggle {
+    display: inline-flex;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+}
+
+.mode-button {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mode-button:hover {
+    color: var(--text);
+}
+
+.mode-button.active {
+    background: var(--surface-hover);
+    color: var(--accent);
+}
+
+.mode-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 #colorWheel {
     width: min(100%, 360px);
     height: auto;
@@ -284,10 +301,6 @@ p {
     transition: opacity 0.15s ease;
 }
 
-.brightness-control.disabled {
-    opacity: 0.45;
-}
-
 .brightness-control label {
     display: flex;
     justify-content: space-between;
@@ -379,19 +392,25 @@ p {
 }
 
 .rainbow-dot {
-    width: 14px;
-    height: 14px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: conic-gradient(
+        from 0deg,
         #FF0000,
+        #FF8000,
         #FFFF00,
+        #80FF00,
         #00FF00,
+        #00FF80,
         #00FFFF,
+        #0080FF,
         #0000FF,
+        #8000FF,
         #FF00FF,
+        #FF0080,
         #FF0000
     );
-    border: 1px solid rgba(255, 255, 255, 0.35);
     flex-shrink: 0;
 }
 
@@ -432,14 +451,6 @@ p {
 
 .popover-close:hover {
     border-color: var(--accent);
-}
-
-.rainbow-bar {
-    width: 100%;
-    height: 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: var(--spectrum-gradient);
 }
 
 .base-group {
@@ -508,18 +519,6 @@ input[type="range"] {
     padding: 0;
     accent-color: var(--accent);
     cursor: pointer;
-}
-
-input[type="range"]:disabled {
-    cursor: not-allowed;
-    accent-color: var(--muted);
-}
-
-.field-hint {
-    display: block;
-    margin-top: 9px;
-    color: var(--muted);
-    font-size: 11px;
 }
 
 /* TONAL SCALE & COLOR HARMONIES */
