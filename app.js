@@ -13,6 +13,13 @@ import {
     getContrastRatio
 } from "./color.js";
 
+import {
+    importPaletteFile,
+    serializeGpl,
+    serializeAct,
+    saveBlobFile
+} from "./tools.js";
+
 // ==========================================
 // DOM REFERENCES
 // ==========================================
@@ -53,6 +60,8 @@ const elements = {
     indexedPaletteMeta: document.getElementById("indexedPaletteMeta"),
     indexedPaletteGrid: document.getElementById("indexedPaletteGrid"),
     exportPalettePngBtn: document.getElementById("exportPalettePngBtn"),
+    exportPaletteGplBtn: document.getElementById("exportPaletteGplBtn"),
+    exportPaletteActBtn: document.getElementById("exportPaletteActBtn"),
 
     brightnessControl: document.getElementById("brightnessControl"),
     brightnessSlider: document.getElementById("brightnessSlider"),
@@ -160,7 +169,7 @@ let wheelDragTarget = null; // null | "wheel" | "ring" | "inner"
 let brightnessScrubbing = false;
 
 // ==========================================
-// IMAGE PICKER STATE
+// IMAGE PICKER & PALETTE STATE
 // ==========================================
 
 const imageCanvas = elements.imagePickerCanvas;
@@ -180,6 +189,7 @@ let imageDragging = false;
 let imageDrawRect = { x: 0, y: 0, width: wheelSize, height: wheelSize };
 let imageCursor = { x: 0.5, y: 0.5 };
 let indexedPaletteColors = [];
+let indexedPaletteName = "Arcobaleno Palette";
 
 // ==========================================
 // UTILITIES
@@ -231,6 +241,13 @@ function drawMarker(targetCtx, x, y) {
     targetCtx.strokeStyle = "#17191f";
     targetCtx.lineWidth = 2 * DPR;
     targetCtx.stroke();
+}
+
+function slugifyFileName(name) {
+    return (name || "arcobaleno-palette")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "arcobaleno-palette";
 }
 
 // ==========================================
@@ -456,19 +473,20 @@ function drawHueRing(targetCtx) {
 function getTriangleVertices(hueDeg) {
     const baseAngle = (hueDeg - 90) * Math.PI / 180;
     const r = ringInnerRadius * 0.94;
-    const hueVertex = {
-        x: wheelCenter + Math.cos(baseAngle) * r,
-        y: wheelCenter + Math.sin(baseAngle) * r
+    return {
+        hueVertex: {
+            x: wheelCenter + Math.cos(baseAngle) * r,
+            y: wheelCenter + Math.sin(baseAngle) * r
+        },
+        whiteVertex: {
+            x: wheelCenter + Math.cos(baseAngle + (Math.PI * 2) / 3) * r,
+            y: wheelCenter + Math.sin(baseAngle + (Math.PI * 2) / 3) * r
+        },
+        blackVertex: {
+            x: wheelCenter + Math.cos(baseAngle - (Math.PI * 2) / 3) * r,
+            y: wheelCenter + Math.sin(baseAngle - (Math.PI * 2) / 3) * r
+        }
     };
-    const whiteVertex = {
-        x: wheelCenter + Math.cos(baseAngle + (Math.PI * 2) / 3) * r,
-        y: wheelCenter + Math.sin(baseAngle + (Math.PI * 2) / 3) * r
-    };
-    const blackVertex = {
-        x: wheelCenter + Math.cos(baseAngle - (Math.PI * 2) / 3) * r,
-        y: wheelCenter + Math.sin(baseAngle - (Math.PI * 2) / 3) * r
-    };
-    return { hueVertex, whiteVertex, blackVertex };
 }
 
 function getSquareBounds() {
@@ -496,7 +514,6 @@ function buildInnerCache(hueDeg, shape) {
         innerCtx.closePath();
         innerCtx.clip();
 
-        // Base fill: pure hue -> white
         const baseGrad = innerCtx.createLinearGradient(
             whiteVertex.x,
             whiteVertex.y,
@@ -508,7 +525,6 @@ function buildInnerCache(hueDeg, shape) {
         innerCtx.fillStyle = baseGrad;
         innerCtx.fillRect(0, 0, wheelSize, wheelSize);
 
-        // Overlay: transparent -> black toward the black vertex
         const midHueWhite = {
             x: (hueVertex.x + whiteVertex.x) / 2,
             y: (hueVertex.y + whiteVertex.y) / 2
@@ -581,14 +597,12 @@ function drawWheel() {
         }
         ctx.drawImage(innerCache, 0, 0);
 
-        // Hue ring marker
         const ringMid = (wheelRadius + ringInnerRadius) / 2;
         const hueRad = (currentHSV.h - 90) * Math.PI / 180;
         const hx = wheelCenter + Math.cos(hueRad) * ringMid;
         const hy = wheelCenter + Math.sin(hueRad) * ringMid;
         drawMarker(ctx, hx, hy);
 
-        // Inner SV marker
         if (wheelShape === "triangle") {
             const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(currentHSV.h);
             const s = currentHSV.s / 100;
@@ -651,11 +665,7 @@ function selectWheelPosition(event, isInitialPress = false) {
         currentHSV.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
     } else {
         if (isInitialPress) {
-            if (distance >= ringInnerRadius) {
-                wheelDragTarget = "ring";
-            } else {
-                wheelDragTarget = "inner";
-            }
+            wheelDragTarget = distance >= ringInnerRadius ? "ring" : "inner";
         }
 
         if (wheelDragTarget === "ring") {
@@ -730,7 +740,7 @@ wheel.addEventListener("keydown", event => {
 });
 
 // ==========================================
-// IMAGE PICKER RENDERING & SAMPLING
+// IMAGE & PALETTE LOADING
 // ==========================================
 
 function drawImagePicker() {
@@ -798,7 +808,8 @@ function loadLocalImage(file) {
         sampleImageCursor();
 
         const indexedColors = quantizeImageTo256(imageCacheCtx, imageDrawRect, 256);
-        renderIndexedPalette(indexedColors);
+        const baseName = file.name.replace(/\.[^/.]+$/, "") || "Arcobaleno Palette";
+        renderIndexedPalette(indexedColors, baseName, `Extracted from ${file.name}`);
     };
 
     img.onerror = () => {
@@ -809,7 +820,34 @@ function loadLocalImage(file) {
     img.src = objectUrl;
 }
 
-function clearLoadedImage() {
+async function handleSelectedFile(file) {
+    if (!file) return;
+
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (ext === "gpl" || ext === "act") {
+        try {
+            const result = await importPaletteFile(file);
+            clearLoadedImage({ keepPalette: true });
+            elements.clearImageBtn.hidden = false;
+            renderIndexedPalette(
+                result.colors,
+                result.name,
+                `Loaded ${result.colors.length} colors from .${result.format} file (${file.name}).`
+            );
+            if (result.colors.length > 0) {
+                updateColor(result.colors[0]);
+            }
+        } catch (err) {
+            console.error("Arcobaleno: Palette import failed:", err);
+            alert(err.message || "Could not import palette file.");
+        }
+        return;
+    }
+
+    loadLocalImage(file);
+}
+
+function clearLoadedImage({ keepPalette = false } = {}) {
     imageLoaded = false;
     imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
     imageCtx.clearRect(0, 0, wheelSize, wheelSize);
@@ -817,9 +855,11 @@ function clearLoadedImage() {
     elements.imageUploadInput.value = "";
     imageCanvas.hidden = true;
     elements.imageEmptyState.hidden = false;
-    elements.clearImageBtn.hidden = true;
 
-    renderIndexedPalette([]);
+    if (!keepPalette) {
+        elements.clearImageBtn.hidden = true;
+        renderIndexedPalette([]);
+    }
 }
 
 function selectImagePosition(event) {
@@ -844,11 +884,11 @@ elements.chooseImageBtn.addEventListener("click", () => {
 elements.imageUploadInput.addEventListener("change", event => {
     const file = event.target.files?.[0];
     if (file) {
-        loadLocalImage(file);
+        handleSelectedFile(file);
     }
 });
 
-elements.clearImageBtn.addEventListener("click", clearLoadedImage);
+elements.clearImageBtn.addEventListener("click", () => clearLoadedImage());
 
 imageCanvas.addEventListener("pointerdown", event => {
     if (!imageLoaded) return;
@@ -894,7 +934,7 @@ imageCanvas.addEventListener("keydown", event => {
 });
 
 // ==========================================
-// INDEXED PALETTE & PNG EXPORT
+// INDEXED PALETTE & EXPORTS (PNG / GPL / ACT)
 // ==========================================
 
 function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
@@ -993,8 +1033,9 @@ function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
     return palette.map(entry => entry.hex);
 }
 
-function renderIndexedPalette(colors) {
+function renderIndexedPalette(colors, name = "Arcobaleno Palette", metaText = "") {
     indexedPaletteColors = colors;
+    indexedPaletteName = name;
     elements.indexedPaletteGrid.replaceChildren();
 
     if (colors.length === 0) {
@@ -1002,10 +1043,10 @@ function renderIndexedPalette(colors) {
         return;
     }
 
-    elements.indexedPaletteTitle.textContent = `Indexed ${colors.length}-color palette`;
+    elements.indexedPaletteTitle.textContent = `${name} (${colors.length} colors)`;
     elements.indexedPaletteGrid.setAttribute("aria-label", `${colors.length} indexed colors`);
     elements.indexedPaletteMeta.textContent =
-        `${colors.length} indexed colors extracted from the image. Tap any swatch to select it.`;
+        metaText || `${colors.length} colors. Tap any swatch to select it.`;
 
     const fragment = document.createDocumentFragment();
     colors.forEach((hex, index) => {
@@ -1052,32 +1093,29 @@ async function exportIndexedPalettePng() {
     const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
     if (!blob) return;
 
-    const fileName = `arcobaleno-${count}-palette.png`;
-    const file = new File([blob], fileName, { type: "image/png" });
+    const fileName = `${slugifyFileName(indexedPaletteName)}-${count}.png`;
+    await saveBlobFile(blob, fileName, `Arcobaleno ${count}-color palette`);
+}
 
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-            await navigator.share({
-                files: [file],
-                title: `Arcobaleno ${count}-color palette`
-            });
-            return;
-        } catch (err) {
-            if (err && err.name === "AbortError") return;
-        }
-    }
+async function exportIndexedPaletteGpl() {
+    if (indexedPaletteColors.length === 0) return;
+    const gplText = serializeGpl(indexedPaletteColors, indexedPaletteName);
+    const blob = new Blob([gplText], { type: "text/plain;charset=utf-8" });
+    const fileName = `${slugifyFileName(indexedPaletteName)}.gpl`;
+    await saveBlobFile(blob, fileName, `${indexedPaletteName} (.gpl)`);
+}
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+async function exportIndexedPaletteAct() {
+    if (indexedPaletteColors.length === 0) return;
+    const actBytes = serializeAct(indexedPaletteColors);
+    const blob = new Blob([actBytes], { type: "application/octet-stream" });
+    const fileName = `${slugifyFileName(indexedPaletteName)}.act`;
+    await saveBlobFile(blob, fileName, `${indexedPaletteName} (.act)`);
 }
 
 elements.exportPalettePngBtn.addEventListener("click", exportIndexedPalettePng);
+elements.exportPaletteGplBtn.addEventListener("click", exportIndexedPaletteGpl);
+elements.exportPaletteActBtn.addEventListener("click", exportIndexedPaletteAct);
 
 // ==========================================
 // TONAL SCALE & HARMONY PALETTES
