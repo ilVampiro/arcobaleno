@@ -21,288 +21,342 @@
             <span>COLOR LABORATORY</span>
         </div>
 
-        <nav class="main-nav">
-            <span class="nav-item active">Color Studio</span>
-            <span class="nav-item">Palettes</span>
-            <span class="nav-item">Reference</span>
+        <nav class="main-nav" aria-label="Primary views">
+            <button type="button" class="nav-item active" data-view="studio" aria-current="page">
+                Color Studio
+            </button>
+            <button type="button" class="nav-item" data-view="palettes" aria-current="false">
+                Palettes
+            </button>
+            <button type="button" class="nav-item" data-view="reference" aria-current="false">
+                Reference
+            </button>
         </nav>
     </header>
 
     <main class="app-container">
 
-        <!-- COLOR EXPLORER -->
-        <section class="color-section">
-            <div class="section-heading">
-                <div>
-                    <h2>Color explorer</h2>
-                    <p>Select, inspect and manipulate colors.</p>
-                </div>
-            </div>
+        <!-- VIEW 1: COLOR STUDIO -->
+        <div id="view-studio" data-view-panel="studio">
 
-            <div class="color-workspace">
-
-                <div class="selector-panel">
-                    <div class="selector-header">
-                        <h3 id="selectorTitle">Color wheel</h3>
-
-                        <div class="mode-toggle" role="tablist" aria-label="Color selector mode">
-                            <button
-                                type="button"
-                                class="mode-button active"
-                                id="wheelModeBtn"
-                                role="tab"
-                                aria-selected="true"
-                            >
-                                Wheel
-                            </button>
-                            <button
-                                type="button"
-                                class="mode-button"
-                                id="imageModeBtn"
-                                role="tab"
-                                aria-selected="false"
-                            >
-                                Image
-                            </button>
-                        </div>
+            <!-- COLOR EXPLORER -->
+            <section class="color-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Color explorer</h2>
+                        <p>Select, inspect and manipulate colors.</p>
                     </div>
+                </div>
 
-                    <canvas
-                        id="colorWheel"
-                        width="320"
-                        height="320"
-                        aria-label="Interactive HSV color wheel. Left and right arrows adjust hue; up and down arrows adjust saturation."
-                        aria-roledescription="2D color wheel"
-                        role="slider"
-                        tabindex="0"
-                        aria-valuemin="0"
-                        aria-valuemax="360"
-                        aria-valuenow="254"
-                        aria-valuetext="254 degrees hue, 60% saturation, 84% value"
-                    ></canvas>
+                <div class="color-workspace">
 
-                    <div class="image-picker-panel" id="imagePickerPanel" hidden>
+                    <div class="selector-panel">
+                        <div class="selector-header">
+                            <h3 id="selectorTitle">Color wheel</h3>
+                        </div>
+
                         <canvas
-                            id="imagePickerCanvas"
+                            id="colorWheel"
                             width="320"
                             height="320"
+                            aria-label="Interactive HSV color wheel. Left and right arrows adjust hue; up and down arrows adjust saturation."
+                            aria-roledescription="2D color wheel"
+                            role="slider"
                             tabindex="0"
-                            aria-label="Image color picker. Click, drag, or use arrow keys to sample a pixel color."
-                            hidden
+                            aria-valuemin="0"
+                            aria-valuemax="360"
+                            aria-valuenow="254"
+                            aria-valuetext="254 degrees hue, 60% saturation, 84% value"
                         ></canvas>
 
-                        <div class="image-empty-state" id="imageEmptyState">
-                            <p>Load a local image to sample colors directly from it.</p>
-                        </div>
+                        <div class="brightness-control" id="brightnessControl">
+                            <label for="brightnessSlider">
+                                Brightness
+                                <output id="brightnessValue">84%</output>
+                            </label>
 
-                        <div class="image-actions">
                             <input
-                                type="file"
-                                id="imageUploadInput"
-                                accept="image/*"
-                                hidden
+                                type="range"
+                                id="brightnessSlider"
+                                min="0"
+                                max="100"
+                                value="84"
                             >
-                            <button type="button" class="action-button" id="chooseImageBtn">
-                                Choose image
-                            </button>
-                            <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
-                                Clear
-                            </button>
                         </div>
                     </div>
 
-                    <div class="brightness-control" id="brightnessControl">
-                        <label for="brightnessSlider">
-                            Brightness
-                            <output id="brightnessValue">84%</output>
-                        </label>
+                    <div class="preview-panel">
+                        <div class="color-preview" id="colorPreview"></div>
 
-                        <input
-                            type="range"
-                            id="brightnessSlider"
-                            min="0"
-                            max="100"
-                            value="84"
-                        >
-                        <span class="field-hint" id="brightnessHint" hidden>
-                            Brightness slider is disabled while sampling from an image.
-                        </span>
-                    </div>
-                </div>
-
-                <div class="preview-panel">
-                    <div class="color-preview" id="colorPreview"></div>
-
-                    <div class="preview-information">
-                        <span class="eyebrow">CURRENT COLOR</span>
-                        <strong id="currentHex">#7656D6</strong>
-                    </div>
-                </div>
-
-                <div class="controls-panel base-picker-launcher">
-                    <div class="base-picker-row">
-                        <div>
-                            <span class="eyebrow">BASE COLOR PICKS</span>
-                            <p class="base-picker-copy">Fixed primary, secondary &amp; tertiary swatches.</p>
+                        <div class="preview-information">
+                            <span class="eyebrow">CURRENT COLOR</span>
+                            <strong id="currentHex">#7656D6</strong>
                         </div>
-
-                        <button
-                            type="button"
-                            class="picker-pill-btn"
-                            id="basePickerBtn"
-                            aria-expanded="false"
-                            aria-controls="basePickerPopover"
-                        >
-                            <span class="rainbow-dot" aria-hidden="true"></span>
-                            <span>Spectrum picks</span>
-                        </button>
                     </div>
 
-                    <div
-                        class="base-picker-popover"
-                        id="basePickerPopover"
-                        role="region"
-                        aria-label="Fixed base color picks"
-                        hidden
-                    >
-                        <div class="popover-header">
-                            <span class="eyebrow">FIXED SPECTRUM</span>
+                    <div class="controls-panel base-picker-launcher">
+                        <div class="base-picker-row">
+                            <div>
+                                <span class="eyebrow">BASE COLOR PICKS</span>
+                                <p class="base-picker-copy">Fixed primary, secondary &amp; tertiary swatches.</p>
+                            </div>
+
                             <button
                                 type="button"
-                                class="popover-close"
-                                id="basePickerCloseBtn"
-                                aria-label="Close base color picks"
+                                class="picker-pill-btn"
+                                id="basePickerBtn"
+                                aria-expanded="false"
+                                aria-controls="basePickerPopover"
                             >
-                                &times;
+                                <span class="rainbow-dot" aria-hidden="true"></span>
+                                <span>Spectrum picks</span>
                             </button>
                         </div>
 
-                        <div class="rainbow-bar" aria-hidden="true"></div>
+                        <div
+                            class="base-picker-popover"
+                            id="basePickerPopover"
+                            role="region"
+                            aria-label="Fixed base color picks"
+                            hidden
+                        >
+                            <div class="popover-header">
+                                <span class="eyebrow">FIXED SPECTRUM</span>
+                                <button
+                                    type="button"
+                                    class="popover-close"
+                                    id="basePickerCloseBtn"
+                                    aria-label="Close base color picks"
+                                >
+                                    &times;
+                                </button>
+                            </div>
 
-                        <div class="base-group">
-                            <span class="base-group-label">Primary</span>
-                            <div class="base-swatch-row">
-                                <button type="button" class="base-swatch" data-base-hex="#FF0000" style="--swatch: #FF0000" title="Red (#FF0000)" aria-label="Select primary Red"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#00FF00" style="--swatch: #00FF00" title="Green (#00FF00)" aria-label="Select primary Green"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#0000FF" style="--swatch: #0000FF" title="Blue (#0000FF)" aria-label="Select primary Blue"></button>
+                            <div class="rainbow-bar" aria-hidden="true"></div>
+
+                            <div class="base-group">
+                                <span class="base-group-label">Primary</span>
+                                <div class="base-swatch-row">
+                                    <button type="button" class="base-swatch" data-base-hex="#FF0000" style="--swatch: #FF0000" title="Red (#FF0000)" aria-label="Select primary Red"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#00FF00" style="--swatch: #00FF00" title="Green (#00FF00)" aria-label="Select primary Green"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#0000FF" style="--swatch: #0000FF" title="Blue (#0000FF)" aria-label="Select primary Blue"></button>
+                                </div>
+                            </div>
+
+                            <div class="base-group">
+                                <span class="base-group-label">Secondary</span>
+                                <div class="base-swatch-row">
+                                    <button type="button" class="base-swatch" data-base-hex="#FFFF00" style="--swatch: #FFFF00" title="Yellow (#FFFF00)" aria-label="Select secondary Yellow"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#00FFFF" style="--swatch: #00FFFF" title="Cyan (#00FFFF)" aria-label="Select secondary Cyan"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#FF00FF" style="--swatch: #FF00FF" title="Magenta (#FF00FF)" aria-label="Select secondary Magenta"></button>
+                                </div>
+                            </div>
+
+                            <div class="base-group">
+                                <span class="base-group-label">Tertiary</span>
+                                <div class="base-swatch-row tertiary">
+                                    <button type="button" class="base-swatch" data-base-hex="#FF8000" style="--swatch: #FF8000" title="Orange (#FF8000)" aria-label="Select tertiary Orange"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#80FF00" style="--swatch: #80FF00" title="Chartreuse (#80FF00)" aria-label="Select tertiary Chartreuse"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#00FF80" style="--swatch: #00FF80" title="Spring Green (#00FF80)" aria-label="Select tertiary Spring Green"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#0080FF" style="--swatch: #0080FF" title="Azure (#0080FF)" aria-label="Select tertiary Azure"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#8000FF" style="--swatch: #8000FF" title="Violet (#8000FF)" aria-label="Select tertiary Violet"></button>
+                                    <button type="button" class="base-swatch" data-base-hex="#FF0080" style="--swatch: #FF0080" title="Rose (#FF0080)" aria-label="Select tertiary Rose"></button>
+                                </div>
                             </div>
                         </div>
+                    </div>
 
-                        <div class="base-group">
-                            <span class="base-group-label">Secondary</span>
-                            <div class="base-swatch-row">
-                                <button type="button" class="base-swatch" data-base-hex="#FFFF00" style="--swatch: #FFFF00" title="Yellow (#FFFF00)" aria-label="Select secondary Yellow"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#00FFFF" style="--swatch: #00FFFF" title="Cyan (#00FFFF)" aria-label="Select secondary Cyan"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#FF00FF" style="--swatch: #FF00FF" title="Magenta (#FF00FF)" aria-label="Select secondary Magenta"></button>
-                            </div>
+                </div>
+            </section>
+
+            <!-- TONAL SCALE -->
+            <section class="tonal-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Tonal scale</h2>
+                        <p>Shades and light tints derived from the active color.</p>
+                    </div>
+                </div>
+
+                <article class="harmony-card">
+                    <div class="harmony-heading">
+                        <h3>Active hue ramp</h3>
+                        <span id="tonalScaleCount">10 TONES</span>
+                    </div>
+                    <div class="palette palette-scale" id="tonalScale"></div>
+                </article>
+            </section>
+
+            <!-- COLOR HARMONIES -->
+            <section class="harmony-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Color harmonies</h2>
+                        <p>Balanced color-theory chords with supporting tones.</p>
+                    </div>
+                </div>
+
+                <div id="harmonyContainer">
+
+                    <article class="harmony-card">
+                        <div class="harmony-heading">
+                            <h3>Complementary</h3>
+                            <span>6 COLORS</span>
+                        </div>
+                        <div class="palette" id="complementary"></div>
+                    </article>
+
+                    <article class="harmony-card">
+                        <div class="harmony-heading">
+                            <h3>Analogous</h3>
+                            <span>5 COLORS</span>
+                        </div>
+                        <div class="palette" id="analogous"></div>
+                    </article>
+
+                    <article class="harmony-card">
+                        <div class="harmony-heading">
+                            <h3>Triadic</h3>
+                            <span>6 COLORS</span>
+                        </div>
+                        <div class="palette" id="triadic"></div>
+                    </article>
+
+                    <article class="harmony-card">
+                        <div class="harmony-heading">
+                            <h3>Split Complementary</h3>
+                            <span>6 COLORS</span>
+                        </div>
+                        <div class="palette" id="splitComplementary"></div>
+                    </article>
+
+                    <article class="harmony-card">
+                        <div class="harmony-heading">
+                            <h3>Tetradic</h3>
+                            <span>4 COLORS</span>
+                        </div>
+                        <div class="palette" id="tetradic"></div>
+                    </article>
+
+                </div>
+            </section>
+
+        </div>
+
+        <!-- VIEW 2: PALETTES (IMAGE ANALYZER ONLY) -->
+        <div id="view-palettes" data-view-panel="palettes" hidden>
+
+            <section class="palette-analyzer-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Image color analyzer</h2>
+                        <p>Sample pixels directly and quantize images into an indexed palette.</p>
+                    </div>
+                </div>
+
+                <div class="palette-analyzer-layout">
+                    <div class="selector-panel">
+                        <div class="selector-header">
+                            <h3>Image sampler</h3>
                         </div>
 
-                        <div class="base-group">
-                            <span class="base-group-label">Tertiary</span>
-                            <div class="base-swatch-row tertiary">
-                                <button type="button" class="base-swatch" data-base-hex="#FF8000" style="--swatch: #FF8000" title="Orange (#FF8000)" aria-label="Select tertiary Orange"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#80FF00" style="--swatch: #80FF00" title="Chartreuse (#80FF00)" aria-label="Select tertiary Chartreuse"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#00FF80" style="--swatch: #00FF80" title="Spring Green (#00FF80)" aria-label="Select tertiary Spring Green"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#0080FF" style="--swatch: #0080FF" title="Azure (#0080FF)" aria-label="Select tertiary Azure"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#8000FF" style="--swatch: #8000FF" title="Violet (#8000FF)" aria-label="Select tertiary Violet"></button>
-                                <button type="button" class="base-swatch" data-base-hex="#FF0080" style="--swatch: #FF0080" title="Rose (#FF0080)" aria-label="Select tertiary Rose"></button>
+                        <div class="image-picker-panel" id="imagePickerPanel">
+                            <canvas
+                                id="imagePickerCanvas"
+                                width="320"
+                                height="320"
+                                tabindex="0"
+                                aria-label="Image color picker. Click, drag, or use arrow keys to sample a pixel color."
+                                hidden
+                            ></canvas>
+
+                            <div class="image-empty-state" id="imageEmptyState">
+                                <p>Load a local image to sample colors directly from it.</p>
+                            </div>
+
+                            <div class="image-actions">
+                                <input
+                                    type="file"
+                                    id="imageUploadInput"
+                                    accept="image/*"
+                                    hidden
+                                >
+                                <button type="button" class="action-button" id="chooseImageBtn">
+                                    Choose image
+                                </button>
+                                <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
+                                    Clear
+                                </button>
                             </div>
                         </div>
                     </div>
+
+                    <div class="preview-panel">
+                        <div class="color-preview" id="paletteColorPreview"></div>
+
+                        <div class="preview-information">
+                            <span class="eyebrow">SAMPLED COLOR</span>
+                            <strong id="paletteCurrentHex">#7656D6</strong>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
+                <div class="section-heading indexed-heading">
+                    <div>
+                        <h2 id="indexedPaletteTitle">Indexed palette</h2>
+                        <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
+                    </div>
+
+                    <button type="button" class="action-button export-button" id="exportPalettePngBtn">
+                        Export PNG
+                    </button>
                 </div>
 
-            </div>
-        </section>
-
-        <!-- TONAL SCALE -->
-        <section class="tonal-section">
-            <div class="section-heading">
-                <div>
-                    <h2>Tonal scale</h2>
-                    <p>Shades and light tints derived from the active color.</p>
-                </div>
-            </div>
-
-            <article class="harmony-card">
-                <div class="harmony-heading">
-                    <h3>Active hue ramp</h3>
-                    <span id="tonalScaleCount">10 TONES</span>
-                </div>
-                <div class="palette palette-scale" id="tonalScale"></div>
-            </article>
-        </section>
-
-        <!-- COLOR HARMONIES -->
-        <section class="harmony-section">
-            <div class="section-heading">
-                <div>
-                    <h2>Color harmonies</h2>
-                    <p>Balanced color-theory chords with supporting tones.</p>
-                </div>
-            </div>
-
-            <div id="harmonyContainer">
-
-                <article class="harmony-card">
-                    <div class="harmony-heading">
-                        <h3>Complementary</h3>
-                        <span>6 COLORS</span>
-                    </div>
-                    <div class="palette" id="complementary"></div>
+                <article class="harmony-card indexed-card">
+                    <div class="indexed-palette-grid" id="indexedPaletteGrid" role="list" aria-label="Indexed colors"></div>
                 </article>
+            </section>
 
-                <article class="harmony-card">
-                    <div class="harmony-heading">
-                        <h3>Analogous</h3>
-                        <span>5 COLORS</span>
+        </div>
+
+        <!-- VIEW 3: REFERENCE -->
+        <div id="view-reference" data-view-panel="reference" hidden>
+
+            <section class="reference-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Reference</h2>
+                        <p>Color representations, contrast ratios, and navigation shortcuts.</p>
                     </div>
-                    <div class="palette" id="analogous"></div>
-                </article>
-
-                <article class="harmony-card">
-                    <div class="harmony-heading">
-                        <h3>Triadic</h3>
-                        <span>6 COLORS</span>
-                    </div>
-                    <div class="palette" id="triadic"></div>
-                </article>
-
-                <article class="harmony-card">
-                    <div class="harmony-heading">
-                        <h3>Split Complementary</h3>
-                        <span>6 COLORS</span>
-                    </div>
-                    <div class="palette" id="splitComplementary"></div>
-                </article>
-
-                <article class="harmony-card">
-                    <div class="harmony-heading">
-                        <h3>Tetradic</h3>
-                        <span>4 COLORS</span>
-                    </div>
-                    <div class="palette" id="tetradic"></div>
-                </article>
-
-            </div>
-        </section>
-
-        <!-- INDEXED PALETTE (IMAGE MODE) -->
-        <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
-            <div class="section-heading indexed-heading">
-                <div>
-                    <h2 id="indexedPaletteTitle">Indexed palette</h2>
-                    <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
                 </div>
 
-                <button type="button" class="action-button export-button" id="exportPalettePngBtn">
-                    Export PNG
-                </button>
-            </div>
+                <div class="reference-grid">
+                    <article class="harmony-card ref-card">
+                        <h3>Color Spaces</h3>
+                        <p><strong>HEX / RGB:</strong> sRGB display channels (0–255).</p>
+                        <p><strong>HSL / HSV:</strong> Cylindrical hue (0–360°), saturation, and lightness/value.</p>
+                        <p><strong>CMYK:</strong> Approximate subtractive conversion; final print depends on ICC profile.</p>
+                    </article>
 
-            <article class="harmony-card indexed-card">
-                <div class="indexed-palette-grid" id="indexedPaletteGrid" role="list" aria-label="Indexed colors"></div>
-            </article>
-        </section>
+                    <article class="harmony-card ref-card">
+                        <h3>WCAG Contrast</h3>
+                        <p><strong>AA Normal Text:</strong> At least 4.5:1 against background.</p>
+                        <p><strong>AA Large Text / UI:</strong> At least 3.0:1.</p>
+                        <p><strong>AAA Normal Text:</strong> At least 7.0:1.</p>
+                    </article>
+
+                    <article class="harmony-card ref-card">
+                        <h3>Keyboard Controls</h3>
+                        <p><strong>Color Wheel:</strong> Arrow keys adjust hue/saturation; Shift + Left/Right jumps 10°.</p>
+                        <p><strong>Image Sampler:</strong> Arrow keys move the sample cursor across the image.</p>
+                        <p><strong>Popovers:</strong> Escape closes the spectrum picker or inspector.</p>
+                    </article>
+                </div>
+            </section>
+
+        </div>
 
     </main>
 
