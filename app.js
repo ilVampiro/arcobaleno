@@ -12,14 +12,21 @@ import {
     getRelativeLuminanceFromRgb,
     getContrastRatio
 } from "./color.js";
+import { initPalettesController } from "./palettes.js";
 
 // ==========================================
 // DOM REFERENCES
 // ==========================================
 
-const INITIAL_HEX = "#7656D6";
+const INITIAL_HEX = "#FFFFFF";
 
 const elements = {
+    navStudioBtn: document.getElementById("navStudioBtn"),
+    navPalettesBtn: document.getElementById("navPalettesBtn"),
+    studioView: document.getElementById("studioView"),
+    palettesView: document.getElementById("palettesView"),
+    floatingInspector: document.getElementById("floatingInspector"),
+
     hexInput: document.getElementById("hexInput"),
     rgbInput: document.getElementById("rgbInput"),
     hslInput: document.getElementById("hslInput"),
@@ -38,7 +45,6 @@ const elements = {
 
     tonalScaleCount: document.getElementById("tonalScaleCount"),
 
-    brightnessControl: document.getElementById("brightnessControl"),
     brightnessSlider: document.getElementById("brightnessSlider"),
     brightnessValue: document.getElementById("brightnessValue"),
 
@@ -131,6 +137,7 @@ let currentHSV = {
 let cachedBrightness = null;
 let wheelDragging = false;
 let brightnessScrubbing = false;
+let palettesController = null;
 
 // ==========================================
 // UTILITIES
@@ -183,6 +190,36 @@ function drawMarker(targetCtx, x, y) {
     targetCtx.lineWidth = 2 * DPR;
     targetCtx.stroke();
 }
+
+// ==========================================
+// VIEW SWITCHING (NO PAGE RELOAD)
+// ==========================================
+
+function setActiveView(viewName) {
+    const isPalettes = viewName === "palettes";
+
+    elements.studioView.hidden = isPalettes;
+    elements.palettesView.hidden = !isPalettes;
+    elements.floatingInspector.hidden = isPalettes;
+
+    elements.navStudioBtn.classList.toggle("active", !isPalettes);
+    elements.navPalettesBtn.classList.toggle("active", isPalettes);
+
+    if (!isPalettes) {
+        elements.navStudioBtn.setAttribute("aria-current", "page");
+        elements.navPalettesBtn.removeAttribute("aria-current");
+        drawWheel();
+    } else {
+        elements.navPalettesBtn.setAttribute("aria-current", "page");
+        elements.navStudioBtn.removeAttribute("aria-current");
+        setBasePickerOpen(false);
+        setInspectorOpen(false);
+        palettesController?.onShow();
+    }
+}
+
+elements.navStudioBtn.addEventListener("click", () => setActiveView("studio"));
+elements.navPalettesBtn.addEventListener("click", () => setActiveView("palettes"));
 
 // ==========================================
 // FLOATING POPOVERS (BASE PICKS + INSPECTOR)
@@ -491,7 +528,7 @@ function updateAnalysis(rgb, hex) {
 // CENTRAL COLOR UPDATE
 // ==========================================
 
-function updateColor(hex) {
+function updateColor(hex, { syncPalettes = true } = {}) {
     const rgb = hexToRgb(hex);
     if (!rgb) return false;
 
@@ -541,6 +578,10 @@ function updateColor(hex) {
     const roundedV = Math.round(currentHSV.v);
     elements.brightnessSlider.value = roundedV;
     elements.brightnessValue.textContent = `${roundedV}%`;
+
+    if (syncPalettes) {
+        palettesController?.setHex(normalizedHex);
+    }
 
     drawWheel();
     updateTonalScale(normalizedHex);
@@ -654,4 +695,11 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 
 console.log("Arcobaleno Color Laboratory initialized.");
 buildPolarLut();
+palettesController = initPalettesController({
+    canvasSize: wheelSize,
+    dpr: DPR,
+    initialHex: INITIAL_HEX,
+    onSelectColor: hex => updateColor(hex, { syncPalettes: false })
+});
 updateColor(INITIAL_HEX);
+setActiveView("studio");
