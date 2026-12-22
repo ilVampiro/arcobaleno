@@ -27,12 +27,10 @@ const elements = {
     cmykInput: document.getElementById("cmykInput"),
 
     colorPreview: document.getElementById("colorPreview"),
+    paletteColorPreview: document.getElementById("paletteColorPreview"),
     currentHex: document.getElementById("currentHex"),
+    paletteCurrentHex: document.getElementById("paletteCurrentHex"),
     fabColorDot: document.getElementById("fabColorDot"),
-
-    selectorTitle: document.getElementById("selectorTitle"),
-    wheelModeBtn: document.getElementById("wheelModeBtn"),
-    imageModeBtn: document.getElementById("imageModeBtn"),
 
     wheel: document.getElementById("colorWheel"),
 
@@ -58,7 +56,6 @@ const elements = {
     brightnessControl: document.getElementById("brightnessControl"),
     brightnessSlider: document.getElementById("brightnessSlider"),
     brightnessValue: document.getElementById("brightnessValue"),
-    brightnessHint: document.getElementById("brightnessHint"),
 
     inspectorPanel: document.getElementById("inspectorPanel"),
     inspectorFab: document.getElementById("inspectorFab"),
@@ -74,6 +71,9 @@ for (const [name, element] of Object.entries(elements)) {
         throw new Error(`Arcobaleno: Missing HTML element: ${name}`);
     }
 }
+
+const navButtons = Array.from(document.querySelectorAll("[data-view]"));
+const viewPanels = Array.from(document.querySelectorAll("[data-view-panel]"));
 
 // ==========================================
 // COLOR WHEEL STATE (HiDPI + LUT)
@@ -165,7 +165,7 @@ imageCache.width = wheelSize;
 imageCache.height = wheelSize;
 const imageCacheCtx = imageCache.getContext("2d");
 
-let selectorMode = "wheel"; // "wheel" | "image"
+let activeView = "studio";
 let imageLoaded = false;
 let imageDragging = false;
 let imageDrawRect = { x: 0, y: 0, width: wheelSize, height: wheelSize };
@@ -225,6 +225,56 @@ function drawMarker(targetCtx, x, y) {
 }
 
 // ==========================================
+// IN-APP VIEW SWITCHING
+// ==========================================
+
+function setActiveView(viewName, { syncHash = true } = {}) {
+    const validViews = new Set(viewPanels.map(panel => panel.dataset.viewPanel));
+    const targetView = validViews.has(viewName) ? viewName : "studio";
+    activeView = targetView;
+
+    viewPanels.forEach(panel => {
+        panel.hidden = panel.dataset.viewPanel !== targetView;
+    });
+
+    navButtons.forEach(button => {
+        const isActive = button.dataset.view === targetView;
+        button.classList.toggle("active", isActive);
+        button.setAttribute("aria-current", isActive ? "page" : "false");
+    });
+
+    setBasePickerOpen(false);
+
+    if (syncHash) {
+        const nextHash = `#view=${targetView}`;
+        if (window.location.hash !== nextHash) {
+            history.replaceState(null, "", nextHash);
+        }
+    }
+
+    if (targetView === "studio") {
+        drawWheel();
+    } else if (targetView === "palettes" && imageLoaded) {
+        drawImagePicker();
+    }
+
+    window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+navButtons.forEach(button => {
+    button.addEventListener("click", () => {
+        setActiveView(button.dataset.view);
+    });
+});
+
+window.addEventListener("hashchange", () => {
+    const match = window.location.hash.match(/^#view=(studio|palettes|reference)$/);
+    if (match) {
+        setActiveView(match[1], { syncHash: false });
+    }
+});
+
+// ==========================================
 // FLOATING POPOVERS (BASE PICKS + INSPECTOR)
 // ==========================================
 
@@ -281,44 +331,6 @@ document.addEventListener("click", event => {
         setInspectorOpen(false);
     }
 });
-
-// ==========================================
-// SELECTOR MODE & BRIGHTNESS LOCK
-// ==========================================
-
-function syncBrightnessSliderState() {
-    const disableBrightness = selectorMode === "image" && imageLoaded;
-
-    elements.brightnessSlider.disabled = disableBrightness;
-    elements.brightnessControl.classList.toggle("disabled", disableBrightness);
-    elements.brightnessHint.hidden = !disableBrightness;
-}
-
-function setSelectorMode(mode) {
-    selectorMode = mode;
-
-    const isWheel = mode === "wheel";
-
-    elements.wheelModeBtn.classList.toggle("active", isWheel);
-    elements.wheelModeBtn.setAttribute("aria-selected", String(isWheel));
-    elements.imageModeBtn.classList.toggle("active", !isWheel);
-    elements.imageModeBtn.setAttribute("aria-selected", String(!isWheel));
-
-    elements.selectorTitle.textContent = isWheel ? "Color wheel" : "Image picker";
-    wheel.hidden = !isWheel;
-    elements.imagePickerPanel.hidden = isWheel;
-
-    syncBrightnessSliderState();
-
-    if (isWheel) {
-        drawWheel();
-    } else if (imageLoaded) {
-        drawImagePicker();
-    }
-}
-
-elements.wheelModeBtn.addEventListener("click", () => setSelectorMode("wheel"));
-elements.imageModeBtn.addEventListener("click", () => setSelectorMode("image"));
 
 // ==========================================
 // FIXED BASE COLOR PICKS
@@ -553,7 +565,6 @@ function loadLocalImage(file) {
         imageCanvas.hidden = false;
         elements.clearImageBtn.hidden = false;
 
-        syncBrightnessSliderState();
         sampleImageCursor();
 
         const indexedColors = quantizeImageTo256(imageCacheCtx, imageDrawRect, 256);
@@ -579,7 +590,6 @@ function clearLoadedImage() {
     elements.clearImageBtn.hidden = true;
 
     renderIndexedPalette([]);
-    syncBrightnessSliderState();
 }
 
 function selectImagePosition(event) {
@@ -934,7 +944,6 @@ function updateColor(hex) {
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
     const nextHSV = rgbToHsv(rgb.r, rgb.g, rgb.b);
 
-    // Preserve previous hue on achromatic colors so the marker doesn't jump to 0 deg.
     if (nextHSV.s === 0) {
         nextHSV.h = currentHSV.h;
     }
@@ -968,16 +977,18 @@ function updateColor(hex) {
     ].join(", ");
 
     elements.colorPreview.style.backgroundColor = normalizedHex;
+    elements.paletteColorPreview.style.backgroundColor = normalizedHex;
     elements.fabColorDot.style.backgroundColor = normalizedHex;
     elements.currentHex.textContent = normalizedHex;
+    elements.paletteCurrentHex.textContent = normalizedHex;
 
     const roundedV = Math.round(currentHSV.v);
     elements.brightnessSlider.value = roundedV;
     elements.brightnessValue.textContent = `${roundedV}%`;
 
-    if (selectorMode === "wheel") {
+    if (activeView === "studio") {
         drawWheel();
-    } else if (imageLoaded) {
+    } else if (activeView === "palettes" && imageLoaded) {
         drawImagePicker();
     }
 
@@ -1053,7 +1064,6 @@ elements.cmykInput.addEventListener("change", event => {
 });
 
 elements.brightnessSlider.addEventListener("input", event => {
-    if (elements.brightnessSlider.disabled) return;
     brightnessScrubbing = true;
     currentHSV.v = clamp(Number(event.target.value), 0, 100);
     const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
@@ -1061,7 +1071,6 @@ elements.brightnessSlider.addEventListener("input", event => {
 });
 
 elements.brightnessSlider.addEventListener("change", () => {
-    if (elements.brightnessSlider.disabled) return;
     brightnessScrubbing = false;
     drawWheel();
 });
@@ -1094,5 +1103,7 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 
 console.log("Arcobaleno Color Laboratory initialized.");
 buildPolarLut();
-syncBrightnessSliderState();
 updateColor(INITIAL_HEX);
+
+const initialHashMatch = window.location.hash.match(/^#view=(studio|palettes|reference)$/);
+setActiveView(initialHashMatch ? initialHashMatch[1] : "studio", { syncHash: false });
