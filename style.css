@@ -76,13 +76,37 @@ footer {
 
 .main-nav {
     display: flex;
-    gap: 24px;
+    gap: 8px;
     color: var(--muted);
     font-size: 14px;
+    flex-wrap: wrap;
+}
+
+.nav-item {
+    appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-item:hover {
+    color: var(--text);
+    background: var(--surface);
 }
 
 .nav-item.active {
     color: var(--accent);
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+.nav-item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 .app-container {
@@ -126,6 +150,12 @@ p {
     gap: 20px;
 }
 
+.palette-analyzer-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
 .preview-panel,
 .selector-panel,
 .controls-panel,
@@ -150,40 +180,6 @@ p {
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-}
-
-.mode-toggle {
-    display: inline-flex;
-    background: var(--background);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 3px;
-    gap: 3px;
-}
-
-.mode-button {
-    background: transparent;
-    border: none;
-    color: var(--muted);
-    padding: 6px 14px;
-    border-radius: 6px;
-    font-size: 12px;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-.mode-button:hover {
-    color: var(--text);
-}
-
-.mode-button.active {
-    background: var(--surface-hover);
-    color: var(--accent);
-}
-
-.mode-button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
 }
 
 #colorWheel {
@@ -658,6 +654,20 @@ input[type="range"]:disabled {
     z-index: 2;
 }
 
+/* REFERENCE VIEW */
+
+.reference-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+.ref-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
 /* FLOATING INSPECTOR */
 
 .floating-inspector {
@@ -855,7 +865,7 @@ footer {
     }
 
     .main-nav {
-        gap: 16px;
+        gap: 6px;
         flex-wrap: wrap;
     }
 
