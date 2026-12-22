@@ -22,13 +22,18 @@
         </div>
 
         <nav class="main-nav" aria-label="Primary">
-            <a class="nav-item active" href="index.html" aria-current="page">Color Studio</a>
-            <a class="nav-item" href="palettes.html">Palettes</a>
+            <button type="button" class="nav-item nav-button active" id="navStudioBtn" aria-current="page">
+                Color Studio
+            </button>
+            <button type="button" class="nav-item nav-button" id="navPalettesBtn">
+                Palettes
+            </button>
             <span class="nav-item">Reference</span>
         </nav>
     </header>
 
-    <main class="app-container">
+    <!-- VIEW 1: COLOR STUDIO -->
+    <main class="app-container" id="studioView">
 
         <!-- COLOR EXPLORER -->
         <section class="color-section">
@@ -234,8 +239,89 @@
 
     </main>
 
+    <!-- VIEW 2: PALETTES (IMAGE PICKER + 256 INDEXED PALETTE) -->
+    <main class="app-container" id="palettesView" hidden>
+
+        <section class="color-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Image palettes</h2>
+                    <p>Sample pixels from a local image and export a 256-color indexed palette.</p>
+                </div>
+            </div>
+
+            <div class="color-workspace">
+
+                <div class="selector-panel">
+                    <div class="selector-header">
+                        <h3>Image picker</h3>
+                    </div>
+
+                    <div class="image-picker-panel" id="imagePickerPanel">
+                        <canvas
+                            id="imagePickerCanvas"
+                            width="320"
+                            height="320"
+                            tabindex="0"
+                            aria-label="Image color picker. Click, drag, or use arrow keys to sample a pixel color."
+                            hidden
+                        ></canvas>
+
+                        <div class="image-empty-state" id="imageEmptyState">
+                            <p>Load a local image to sample colors and generate an indexed palette.</p>
+                        </div>
+
+                        <div class="image-actions">
+                            <input
+                                type="file"
+                                id="imageUploadInput"
+                                accept="image/*"
+                                hidden
+                            >
+                            <button type="button" class="action-button" id="chooseImageBtn">
+                                Choose image
+                            </button>
+                            <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="preview-panel">
+                    <div class="color-preview" id="paletteColorPreview"></div>
+
+                    <div class="preview-information">
+                        <span class="eyebrow">CURRENT COLOR</span>
+                        <strong id="paletteCurrentHex">#7656D6</strong>
+                        <button type="button" class="copy-button" id="copyPaletteHexBtn">Copy</button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
+            <div class="section-heading indexed-heading">
+                <div>
+                    <h2 id="indexedPaletteTitle">Indexed palette</h2>
+                    <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
+                </div>
+
+                <button type="button" class="action-button export-button" id="exportPalettePngBtn">
+                    Export PNG
+                </button>
+            </div>
+
+            <article class="harmony-card indexed-card">
+                <div class="indexed-palette-grid" id="indexedPaletteGrid" role="list" aria-label="Indexed colors"></div>
+            </article>
+        </section>
+
+    </main>
+
     <!-- FLOATING INSPECTOR (CONVERSIONS + CONTRAST) -->
-    <div class="floating-inspector">
+    <div class="floating-inspector" id="floatingInspector">
         <aside
             class="inspector-panel"
             id="inspectorPanel"
