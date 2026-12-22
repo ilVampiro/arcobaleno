@@ -21,9 +21,9 @@
             <span>COLOR LABORATORY</span>
         </div>
 
-        <nav class="main-nav">
-            <span class="nav-item active">Color Studio</span>
-            <span class="nav-item">Palettes</span>
+        <nav class="main-nav" aria-label="Primary">
+            <a class="nav-item active" href="index.html" aria-current="page">Color Studio</a>
+            <a class="nav-item" href="palettes.html">Palettes</a>
             <span class="nav-item">Reference</span>
         </nav>
     </header>
@@ -44,27 +44,6 @@
                 <div class="selector-panel">
                     <div class="selector-header">
                         <h3 id="selectorTitle">Color wheel</h3>
-
-                        <div class="mode-toggle" role="tablist" aria-label="Color selector mode">
-                            <button
-                                type="button"
-                                class="mode-button active"
-                                id="wheelModeBtn"
-                                role="tab"
-                                aria-selected="true"
-                            >
-                                Wheel
-                            </button>
-                            <button
-                                type="button"
-                                class="mode-button"
-                                id="imageModeBtn"
-                                role="tab"
-                                aria-selected="false"
-                            >
-                                Image
-                            </button>
-                        </div>
                     </div>
 
                     <canvas
@@ -81,36 +60,6 @@
                         aria-valuetext="254 degrees hue, 60% saturation, 84% value"
                     ></canvas>
 
-                    <div class="image-picker-panel" id="imagePickerPanel" hidden>
-                        <canvas
-                            id="imagePickerCanvas"
-                            width="320"
-                            height="320"
-                            tabindex="0"
-                            aria-label="Image color picker. Click, drag, or use arrow keys to sample a pixel color."
-                            hidden
-                        ></canvas>
-
-                        <div class="image-empty-state" id="imageEmptyState">
-                            <p>Load a local image to sample colors directly from it.</p>
-                        </div>
-
-                        <div class="image-actions">
-                            <input
-                                type="file"
-                                id="imageUploadInput"
-                                accept="image/*"
-                                hidden
-                            >
-                            <button type="button" class="action-button" id="chooseImageBtn">
-                                Choose image
-                            </button>
-                            <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
-                                Clear
-                            </button>
-                        </div>
-                    </div>
-
                     <div class="brightness-control" id="brightnessControl">
                         <label for="brightnessSlider">
                             Brightness
@@ -124,9 +73,6 @@
                             max="100"
                             value="84"
                         >
-                        <span class="field-hint" id="brightnessHint" hidden>
-                            Brightness slider is disabled while sampling from an image.
-                        </span>
                     </div>
                 </div>
 
@@ -284,24 +230,6 @@
                 </article>
 
             </div>
-        </section>
-
-        <!-- INDEXED PALETTE (IMAGE MODE) -->
-        <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
-            <div class="section-heading indexed-heading">
-                <div>
-                    <h2 id="indexedPaletteTitle">Indexed palette</h2>
-                    <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
-                </div>
-
-                <button type="button" class="action-button export-button" id="exportPalettePngBtn">
-                    Export PNG
-                </button>
-            </div>
-
-            <article class="harmony-card indexed-card">
-                <div class="indexed-palette-grid" id="indexedPaletteGrid" role="list" aria-label="Indexed colors"></div>
-            </article>
         </section>
 
     </main>
