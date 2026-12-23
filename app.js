@@ -38,6 +38,7 @@ const elements = {
     imagePickerPanel: document.getElementById("imagePickerPanel"),
     imagePickerCanvas: document.getElementById("imagePickerCanvas"),
     imageEmptyState: document.getElementById("imageEmptyState"),
+    imageEmptyMessage: document.getElementById("imageEmptyMessage"),
     imageUploadInput: document.getElementById("imageUploadInput"),
     chooseImageBtn: document.getElementById("chooseImageBtn"),
     clearImageBtn: document.getElementById("clearImageBtn"),
@@ -73,6 +74,8 @@ for (const [name, element] of Object.entries(elements)) {
         throw new Error(`Arcobaleno: Missing HTML element: ${name}`);
     }
 }
+
+const DEFAULT_EMPTY_MESSAGE = "Load a local image, .act table, or .gpl palette to inspect colors.";
 
 const navButtons = Array.from(document.querySelectorAll("[data-view]"));
 const viewPanels = Array.from(document.querySelectorAll("[data-view-panel]"));
@@ -160,6 +163,7 @@ let cachedBrightness = null;
 let cachedInnerHue = null;
 let wheelDragTarget = null; // null | "wheel" | "ring" | "inner"
 let brightnessScrubbing = false;
+let scrubAnchorHue = null;
 
 // ==========================================
 // IMAGE PICKER STATE
@@ -522,7 +526,6 @@ function buildInnerCache(hueDeg, shape) {
         innerCtx.closePath();
         innerCtx.clip();
 
-        // Base fill: pure hue -> white
         const baseGrad = innerCtx.createLinearGradient(
             whiteVertex.x,
             whiteVertex.y,
@@ -534,7 +537,6 @@ function buildInnerCache(hueDeg, shape) {
         innerCtx.fillStyle = baseGrad;
         innerCtx.fillRect(0, 0, wheelSize, wheelSize);
 
-        // Overlay: transparent -> black toward the black vertex
         const midHueWhite = {
             x: (hueVertex.x + whiteVertex.x) / 2,
             y: (hueVertex.y + whiteVertex.y) / 2
@@ -576,6 +578,13 @@ function buildInnerCache(hueDeg, shape) {
     cachedInnerHue = hueDeg;
 }
 
+function getEffectiveShapeHue() {
+    if (brightnessScrubbing && scrubAnchorHue !== null) {
+        return scrubAnchorHue;
+    }
+    return currentHSV.h;
+}
+
 function drawWheel() {
     ctx.clearRect(0, 0, wheelSize, wheelSize);
 
@@ -601,22 +610,21 @@ function drawWheel() {
         const y = wheelCenter + Math.sin(angle) * distance;
         drawMarker(ctx, x, y);
     } else {
-        const roundedHue = Math.round(normalizeHue(currentHSV.h));
+        const shapeHue = getEffectiveShapeHue();
+        const roundedHue = Math.round(normalizeHue(shapeHue));
         if (cachedInnerHue !== roundedHue) {
             buildInnerCache(roundedHue, wheelShape);
         }
         ctx.drawImage(innerCache, 0, 0);
 
-        // Hue ring marker
         const ringMid = (wheelRadius + ringInnerRadius) / 2;
-        const hueRad = (currentHSV.h - 90) * Math.PI / 180;
+        const hueRad = (shapeHue - 90) * Math.PI / 180;
         const hx = wheelCenter + Math.cos(hueRad) * ringMid;
         const hy = wheelCenter + Math.sin(hueRad) * ringMid;
         drawMarker(ctx, hx, hy);
 
-        // Inner SV marker
         if (wheelShape === "triangle") {
-            const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(currentHSV.h);
+            const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(shapeHue);
             const s = currentHSV.s / 100;
             const v = currentHSV.v / 100;
             const wHue = v * s;
@@ -875,6 +883,7 @@ async function loadPaletteFile(file) {
     imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
     imageCtx.clearRect(0, 0, wheelSize, wheelSize);
     imageCanvas.hidden = true;
+    elements.imageEmptyMessage.textContent = `Loaded "${file.name}"`;
     elements.imageEmptyState.hidden = false;
     elements.clearImageBtn.hidden = false;
 
@@ -912,6 +921,7 @@ function loadLocalImage(file) {
         imageLoaded = true;
         loadedPaletteName = file.name.replace(/\.[^.]+$/, "") || "Arcobaleno Palette";
 
+        elements.imageEmptyMessage.textContent = DEFAULT_EMPTY_MESSAGE;
         elements.imageEmptyState.hidden = true;
         imageCanvas.hidden = false;
         elements.clearImageBtn.hidden = false;
@@ -952,6 +962,7 @@ function clearLoadedImage() {
     setExportPopoverOpen(false);
     elements.imageUploadInput.value = "";
     imageCanvas.hidden = true;
+    elements.imageEmptyMessage.textContent = DEFAULT_EMPTY_MESSAGE;
     elements.imageEmptyState.hidden = false;
     elements.clearImageBtn.hidden = true;
 
@@ -1479,7 +1490,9 @@ function updateColor(hex) {
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
     const nextHSV = rgbToHsv(rgb.r, rgb.g, rgb.b);
 
-    if (nextHSV.s === 0) {
+    if (brightnessScrubbing && scrubAnchorHue !== null) {
+        nextHSV.h = scrubAnchorHue;
+    } else if (nextHSV.s < 2 || nextHSV.v < 2) {
         nextHSV.h = currentHSV.h;
     }
     currentHSV = nextHSV;
@@ -1598,17 +1611,32 @@ elements.cmykInput.addEventListener("change", event => {
     updateColor(rgbObjectToHex(cmykToRgb(...values)));
 });
 
-elements.brightnessSlider.addEventListener("input", event => {
+elements.brightnessSlider.addEventListener("pointerdown", () => {
     brightnessScrubbing = true;
+    scrubAnchorHue = currentHSV.h;
+});
+
+elements.brightnessSlider.addEventListener("input", event => {
+    if (!brightnessScrubbing) {
+        brightnessScrubbing = true;
+        scrubAnchorHue = currentHSV.h;
+    }
     currentHSV.v = clamp(Number(event.target.value), 0, 100);
-    const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
+    const rgb = hsvToRgb(scrubAnchorHue ?? currentHSV.h, currentHSV.s, currentHSV.v);
     updateColor(rgbObjectToHex(rgb));
 });
 
-elements.brightnessSlider.addEventListener("change", () => {
+const finishBrightnessScrub = () => {
+    if (!brightnessScrubbing) return;
     brightnessScrubbing = false;
+    scrubAnchorHue = null;
+    cachedInnerHue = null;
     drawWheel();
-});
+};
+
+elements.brightnessSlider.addEventListener("change", finishBrightnessScrub);
+elements.brightnessSlider.addEventListener("pointerup", finishBrightnessScrub);
+elements.brightnessSlider.addEventListener("pointercancel", finishBrightnessScrub);
 
 // ==========================================
 // COPY BUTTONS
