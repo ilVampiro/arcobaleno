@@ -52,7 +52,8 @@ const elements = {
     indexedPaletteTitle: document.getElementById("indexedPaletteTitle"),
     indexedPaletteMeta: document.getElementById("indexedPaletteMeta"),
     indexedPaletteGrid: document.getElementById("indexedPaletteGrid"),
-    exportPalettePngBtn: document.getElementById("exportPalettePngBtn"),
+    exportPaletteBtn: document.getElementById("exportPaletteBtn"),
+    exportFormatPopover: document.getElementById("exportFormatPopover"),
 
     brightnessControl: document.getElementById("brightnessControl"),
     brightnessSlider: document.getElementById("brightnessSlider"),
@@ -76,6 +77,7 @@ for (const [name, element] of Object.entries(elements)) {
 const navButtons = Array.from(document.querySelectorAll("[data-view]"));
 const viewPanels = Array.from(document.querySelectorAll("[data-view-panel]"));
 const shapeButtons = Array.from(document.querySelectorAll("[data-wheel-shape]"));
+const exportOptionButtons = Array.from(document.querySelectorAll("[data-export-format]"));
 
 // ==========================================
 // COLOR SELECTOR STATE (HiDPI + LUT)
@@ -180,6 +182,7 @@ let imageDragging = false;
 let imageDrawRect = { x: 0, y: 0, width: wheelSize, height: wheelSize };
 let imageCursor = { x: 0.5, y: 0.5 };
 let indexedPaletteColors = [];
+let loadedPaletteName = "Arcobaleno Palette";
 
 // ==========================================
 // UTILITIES
@@ -253,6 +256,7 @@ function setActiveView(viewName, { syncHash = true } = {}) {
     });
 
     setBasePickerOpen(false);
+    setExportPopoverOpen(false);
 
     if (syncHash) {
         const nextHash = `#view=${targetView}`;
@@ -284,7 +288,7 @@ window.addEventListener("hashchange", () => {
 });
 
 // ==========================================
-// FLOATING POPOVERS (BASE PICKS + INSPECTOR)
+// FLOATING POPOVERS (BASE PICKS + INSPECTOR + EXPORT)
 // ==========================================
 
 function setBasePickerOpen(isOpen) {
@@ -295,6 +299,11 @@ function setBasePickerOpen(isOpen) {
 function setInspectorOpen(isOpen) {
     elements.inspectorPanel.hidden = !isOpen;
     elements.inspectorFab.setAttribute("aria-expanded", String(isOpen));
+}
+
+function setExportPopoverOpen(isOpen) {
+    elements.exportFormatPopover.hidden = !isOpen;
+    elements.exportPaletteBtn.setAttribute("aria-expanded", String(isOpen));
 }
 
 elements.basePickerBtn.addEventListener("click", () => {
@@ -313,8 +322,17 @@ elements.inspectorCloseBtn.addEventListener("click", () => {
     setInspectorOpen(false);
 });
 
+elements.exportPaletteBtn.addEventListener("click", event => {
+    event.stopPropagation();
+    if (indexedPaletteColors.length === 0) return;
+    setExportPopoverOpen(elements.exportFormatPopover.hidden);
+});
+
 document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
+    if (!elements.exportFormatPopover.hidden) {
+        setExportPopoverOpen(false);
+    }
     if (!elements.basePickerPopover.hidden) {
         setBasePickerOpen(false);
     }
@@ -324,6 +342,14 @@ document.addEventListener("keydown", event => {
 });
 
 document.addEventListener("click", event => {
+    if (
+        !elements.exportFormatPopover.hidden &&
+        !elements.exportFormatPopover.contains(event.target) &&
+        !elements.exportPaletteBtn.contains(event.target)
+    ) {
+        setExportPopoverOpen(false);
+    }
+
     if (
         !elements.basePickerPopover.hidden &&
         !elements.basePickerPopover.contains(event.target) &&
@@ -730,7 +756,7 @@ wheel.addEventListener("keydown", event => {
 });
 
 // ==========================================
-// IMAGE PICKER RENDERING & SAMPLING
+// IMAGE PICKER, PALETTE IMPORT (.ACT/.GPL) & SAMPLING
 // ==========================================
 
 function drawImagePicker() {
@@ -768,6 +794,97 @@ function sampleImageCursor() {
     updateColor(rgbToHex(pixel[0], pixel[1], pixel[2]));
 }
 
+function parseActPalette(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    if (bytes.length < 3) return [];
+
+    let colorCount = Math.min(256, Math.floor(bytes.length / 3));
+    if (bytes.length === 772) {
+        const declaredCount = (bytes[768] << 8) | bytes[769];
+        if (declaredCount > 0 && declaredCount <= 256) {
+            colorCount = declaredCount;
+        }
+    }
+
+    const colors = [];
+    for (let i = 0; i < colorCount; i++) {
+        const offset = i * 3;
+        colors.push(rgbToHex(bytes[offset], bytes[offset + 1], bytes[offset + 2]));
+    }
+    return colors;
+}
+
+function parseGplPalette(text, fallbackName) {
+    const lines = text.replace(/\r\n?/g, "\n").split("\n");
+    let paletteName = fallbackName;
+    const colors = [];
+
+    for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#") || line === "GIMP Palette") continue;
+
+        if (/^Name:\s*/i.test(line)) {
+            const parsedName = line.replace(/^Name:\s*/i, "").trim();
+            if (parsedName) paletteName = parsedName;
+            continue;
+        }
+
+        if (/^Columns:\s*/i.test(line)) continue;
+
+        const parts = line.split(/\s+/);
+        if (parts.length < 3) continue;
+
+        const r = Number(parts[0]);
+        const g = Number(parts[1]);
+        const b = Number(parts[2]);
+
+        if (
+            Number.isInteger(r) && Number.isInteger(g) && Number.isInteger(b) &&
+            r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255
+        ) {
+            colors.push(rgbToHex(r, g, b));
+        }
+    }
+
+    return { name: paletteName, colors };
+}
+
+async function loadPaletteFile(file) {
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "Arcobaleno Palette";
+
+    let colors = [];
+    let name = baseName;
+
+    if (ext === "act") {
+        const buffer = await file.arrayBuffer();
+        colors = parseActPalette(buffer);
+    } else if (ext === "gpl") {
+        const text = await file.text();
+        const parsed = parseGplPalette(text, baseName);
+        colors = parsed.colors;
+        name = parsed.name;
+    }
+
+    if (colors.length === 0) {
+        console.error(`Arcobaleno: No colors found in ${file.name}.`);
+        return;
+    }
+
+    imageLoaded = false;
+    imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
+    imageCtx.clearRect(0, 0, wheelSize, wheelSize);
+    imageCanvas.hidden = true;
+    elements.imageEmptyState.hidden = false;
+    elements.clearImageBtn.hidden = false;
+
+    loadedPaletteName = name;
+    updateColor(colors[0]);
+    renderIndexedPalette(colors, {
+        sourceLabel: `Imported from ${file.name}`
+    });
+}
+
 function loadLocalImage(file) {
     if (!file || !imageCacheCtx) return;
 
@@ -793,6 +910,7 @@ function loadLocalImage(file) {
         imageDrawRect = { x: drawX, y: drawY, width: drawW, height: drawH };
         imageCursor = { x: 0.5, y: 0.5 };
         imageLoaded = true;
+        loadedPaletteName = file.name.replace(/\.[^.]+$/, "") || "Arcobaleno Palette";
 
         elements.imageEmptyState.hidden = true;
         imageCanvas.hidden = false;
@@ -801,7 +919,11 @@ function loadLocalImage(file) {
         sampleImageCursor();
 
         const indexedColors = quantizeImageTo256(imageCacheCtx, imageDrawRect, 256, inspection);
-        renderIndexedPalette(indexedColors);
+        renderIndexedPalette(indexedColors, {
+            sourceLabel: inspection.isIndexed
+                ? "Exact indexed colors extracted from the image"
+                : "Primary colors extracted from the image"
+        });
     };
 
     img.onerror = () => {
@@ -812,11 +934,22 @@ function loadLocalImage(file) {
     img.src = objectUrl;
 }
 
+function handleSelectedFile(file) {
+    if (!file) return;
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    if (ext === "act" || ext === "gpl") {
+        loadPaletteFile(file);
+    } else {
+        loadLocalImage(file);
+    }
+}
+
 function clearLoadedImage() {
     imageLoaded = false;
     imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
     imageCtx.clearRect(0, 0, wheelSize, wheelSize);
 
+    setExportPopoverOpen(false);
     elements.imageUploadInput.value = "";
     imageCanvas.hidden = true;
     elements.imageEmptyState.hidden = false;
@@ -847,7 +980,7 @@ elements.chooseImageBtn.addEventListener("click", () => {
 elements.imageUploadInput.addEventListener("change", event => {
     const file = event.target.files?.[0];
     if (file) {
-        loadLocalImage(file);
+        handleSelectedFile(file);
     }
 });
 
@@ -897,7 +1030,7 @@ imageCanvas.addEventListener("keydown", event => {
 });
 
 // ==========================================
-// INDEXED PALETTE & PNG EXPORT
+// INDEXED PALETTE, QUANTIZATION & EXPORT
 // ==========================================
 
 function inspectNativeImage(img, maxColors = 256) {
@@ -1096,7 +1229,7 @@ function quantizeImageTo256(
     return palette.map(entry => entry.hex);
 }
 
-function renderIndexedPalette(colors) {
+function renderIndexedPalette(colors, { sourceLabel = "Extracted from the loaded image" } = {}) {
     indexedPaletteColors = colors;
     elements.indexedPaletteGrid.replaceChildren();
 
@@ -1108,7 +1241,7 @@ function renderIndexedPalette(colors) {
     elements.indexedPaletteTitle.textContent = `Indexed ${colors.length}-color palette`;
     elements.indexedPaletteGrid.setAttribute("aria-label", `${colors.length} indexed colors`);
     elements.indexedPaletteMeta.textContent =
-        `${colors.length} indexed colors extracted from the image. Tap any swatch to select it.`;
+        `${colors.length} colors (${sourceLabel}). Tap any swatch to select it.`;
 
     const fragment = document.createDocumentFragment();
     colors.forEach((hex, index) => {
@@ -1147,29 +1280,48 @@ function buildPaletteExportCanvas(colors, cellSize = 32, cols = 16) {
     return canvas;
 }
 
-async function exportIndexedPalettePng() {
-    const count = indexedPaletteColors.length;
-    if (count === 0) return;
+function buildActBytes(colors) {
+    const bytes = new Uint8Array(772);
+    const count = Math.min(colors.length, 256);
 
-    const exportCanvas = buildPaletteExportCanvas(indexedPaletteColors, 32, 16);
-    const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
-    if (!blob) return;
-
-    const fileName = `arcobaleno-${count}-palette.png`;
-    const file = new File([blob], fileName, { type: "image/png" });
-
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-            await navigator.share({
-                files: [file],
-                title: `Arcobaleno ${count}-color palette`
-            });
-            return;
-        } catch (err) {
-            if (err && err.name === "AbortError") return;
-        }
+    for (let i = 0; i < count; i++) {
+        const rgb = hexToRgb(colors[i]);
+        if (!rgb) continue;
+        const offset = i * 3;
+        bytes[offset] = rgb.r;
+        bytes[offset + 1] = rgb.g;
+        bytes[offset + 2] = rgb.b;
     }
 
+    bytes[768] = (count >> 8) & 0xFF;
+    bytes[769] = count & 0xFF;
+    bytes[770] = 0xFF;
+    bytes[771] = 0xFF;
+    return bytes;
+}
+
+function buildGplText(colors, name = "Arcobaleno Palette") {
+    const safeName = name.replace(/[\r\n]+/g, " ").trim() || "Arcobaleno Palette";
+    const lines = [
+        "GIMP Palette",
+        `Name: ${safeName}`,
+        "Columns: 16",
+        "#"
+    ];
+
+    for (const hex of colors) {
+        const rgb = hexToRgb(hex);
+        if (!rgb) continue;
+        const r = String(rgb.r).padStart(3, " ");
+        const g = String(rgb.g).padStart(3, " ");
+        const b = String(rgb.b).padStart(3, " ");
+        lines.push(`${r} ${g} ${b} ${hex}`);
+    }
+
+    return lines.join("\n") + "\n";
+}
+
+function downloadBlob(blob, fileName) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -1180,7 +1332,60 @@ async function exportIndexedPalettePng() {
     URL.revokeObjectURL(url);
 }
 
-elements.exportPalettePngBtn.addEventListener("click", exportIndexedPalettePng);
+async function exportIndexedPalette(format) {
+    const count = indexedPaletteColors.length;
+    if (count === 0) return;
+
+    const slug = (loadedPaletteName || "arcobaleno")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "arcobaleno";
+
+    if (format === "png") {
+        const exportCanvas = buildPaletteExportCanvas(indexedPaletteColors, 32, 16);
+        const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
+        if (!blob) return;
+
+        const fileName = `${slug}-${count}-palette.png`;
+        const file = new File([blob], fileName, { type: "image/png" });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({
+                    files: [file],
+                    title: `${loadedPaletteName} (${count} colors)`
+                });
+                return;
+            } catch (err) {
+                if (err && err.name === "AbortError") return;
+            }
+        }
+
+        downloadBlob(blob, fileName);
+        return;
+    }
+
+    if (format === "act") {
+        const bytes = buildActBytes(indexedPaletteColors);
+        const blob = new Blob([bytes], { type: "application/octet-stream" });
+        downloadBlob(blob, `${slug}-${count}.act`);
+        return;
+    }
+
+    if (format === "gpl") {
+        const gplText = buildGplText(indexedPaletteColors, loadedPaletteName);
+        const blob = new Blob([gplText], { type: "text/plain;charset=utf-8" });
+        downloadBlob(blob, `${slug}-${count}.gpl`);
+    }
+}
+
+exportOptionButtons.forEach(button => {
+    button.addEventListener("click", async () => {
+        const format = button.dataset.exportFormat;
+        setExportPopoverOpen(false);
+        await exportIndexedPalette(format);
+    });
+});
 
 // ==========================================
 // TONAL SCALE & HARMONY PALETTES
