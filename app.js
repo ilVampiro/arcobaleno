@@ -33,6 +33,8 @@ const elements = {
     fabColorDot: document.getElementById("fabColorDot"),
 
     selectorTitle: document.getElementById("selectorTitle"),
+    wheelHostStudio: document.getElementById("wheelHostStudio"),
+    wheelHostPopover: document.getElementById("wheelHostPopover"),
     wheel: document.getElementById("colorWheel"),
 
     imagePickerPanel: document.getElementById("imagePickerPanel"),
@@ -53,8 +55,32 @@ const elements = {
     indexedPaletteTitle: document.getElementById("indexedPaletteTitle"),
     indexedPaletteMeta: document.getElementById("indexedPaletteMeta"),
     indexedPaletteGrid: document.getElementById("indexedPaletteGrid"),
+    exportMenuWrapper: document.getElementById("exportMenuWrapper"),
     exportPaletteBtn: document.getElementById("exportPaletteBtn"),
     exportFormatPopover: document.getElementById("exportFormatPopover"),
+
+    paletteEditBtn: document.getElementById("paletteEditBtn"),
+    paletteEditBar: document.getElementById("paletteEditBar"),
+    paletteEditStatus: document.getElementById("paletteEditStatus"),
+    editSelectAllBtn: document.getElementById("editSelectAllBtn"),
+    editClearSelBtn: document.getElementById("editClearSelBtn"),
+    editReplaceBtn: document.getElementById("editReplaceBtn"),
+    editMoveBtn: document.getElementById("editMoveBtn"),
+    editToneBtn: document.getElementById("editToneBtn"),
+    editDeleteBtn: document.getElementById("editDeleteBtn"),
+    savePaletteEditsBtn: document.getElementById("savePaletteEditsBtn"),
+    cancelPaletteEditsBtn: document.getElementById("cancelPaletteEditsBtn"),
+
+    paletteToolPopover: document.getElementById("paletteToolPopover"),
+    paletteToolTitle: document.getElementById("paletteToolTitle"),
+    paletteToolCloseBtn: document.getElementById("paletteToolCloseBtn"),
+    driftControls: document.getElementById("driftControls"),
+    driftHueSlider: document.getElementById("driftHueSlider"),
+    driftHueValue: document.getElementById("driftHueValue"),
+    driftSatSlider: document.getElementById("driftSatSlider"),
+    driftSatValue: document.getElementById("driftSatValue"),
+    driftLightSlider: document.getElementById("driftLightSlider"),
+    driftLightValue: document.getElementById("driftLightValue"),
 
     brightnessControl: document.getElementById("brightnessControl"),
     brightnessSlider: document.getElementById("brightnessSlider"),
@@ -166,7 +192,7 @@ let brightnessScrubbing = false;
 let scrubAnchorHue = null;
 
 // ==========================================
-// IMAGE PICKER STATE
+// IMAGE PICKER & PALETTE EDITOR STATE
 // ==========================================
 
 const imageCanvas = elements.imagePickerCanvas;
@@ -187,6 +213,17 @@ let imageDrawRect = { x: 0, y: 0, width: wheelSize, height: wheelSize };
 let imageCursor = { x: 0.5, y: 0.5 };
 let indexedPaletteColors = [];
 let loadedPaletteName = "Arcobaleno Palette";
+
+// Editor state
+let isEditingPalette = false;
+let draftPaletteColors = [];
+let selectedIndices = new Set();
+let lastSelectedIndex = null;
+let moveArmed = false;
+let activeTool = null; // null | "replace-single" | "replace-batch" | "tone-batch"
+let toolSnapshot = null; // Map<index, hex>
+let dragState = null; // { indices, startX, startY, active, dropIndex }
+let suppressNextClick = false;
 
 // ==========================================
 // UTILITIES
@@ -249,6 +286,10 @@ function setActiveView(viewName, { syncHash = true } = {}) {
     const targetView = validViews.has(viewName) ? viewName : "studio";
     activeView = targetView;
 
+    if (targetView !== "palettes" && isEditingPalette) {
+        exitPaletteEditMode({ discard: true });
+    }
+
     viewPanels.forEach(panel => {
         panel.hidden = panel.dataset.viewPanel !== targetView;
     });
@@ -270,6 +311,7 @@ function setActiveView(viewName, { syncHash = true } = {}) {
     }
 
     if (targetView === "studio") {
+        mountWheelTo("studio");
         drawWheel();
     } else if (targetView === "palettes" && imageLoaded) {
         drawImagePicker();
@@ -328,12 +370,21 @@ elements.inspectorCloseBtn.addEventListener("click", () => {
 
 elements.exportPaletteBtn.addEventListener("click", event => {
     event.stopPropagation();
-    if (indexedPaletteColors.length === 0) return;
+    if (indexedPaletteColors.length === 0 || isEditingPalette) return;
     setExportPopoverOpen(elements.exportFormatPopover.hidden);
 });
 
 document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
+    if (activeTool) {
+        closePaletteTool();
+        return;
+    }
+    if (moveArmed) {
+        moveArmed = false;
+        updateEditToolbarState();
+        return;
+    }
     if (!elements.exportFormatPopover.hidden) {
         setExportPopoverOpen(false);
     }
@@ -386,8 +437,17 @@ document.querySelectorAll("[data-base-hex]").forEach(button => {
 });
 
 // ==========================================
-// WHEEL SHAPE SWITCHING (WHEEL / TRIANGLE / SQUARE)
+// WHEEL SHAPE SWITCHING & HOST RELOCATION
 // ==========================================
+
+function mountWheelTo(target) {
+    const host = target === "popover" ? elements.wheelHostPopover : elements.wheelHostStudio;
+    if (wheel.parentElement !== host) {
+        host.append(wheel, elements.brightnessControl);
+    }
+    elements.wheelHostPopover.hidden = target !== "popover";
+    drawWheel();
+}
 
 function setWheelShape(shape) {
     wheelShape = shape;
@@ -717,7 +777,14 @@ function selectWheelPosition(event, isInitialPress = false) {
     }
 
     const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
-    updateColor(rgbObjectToHex(rgb));
+    const nextHex = rgbObjectToHex(rgb);
+    updateColor(nextHex);
+
+    if (activeTool === "replace-single" && selectedIndices.size === 1) {
+        const targetIdx = Array.from(selectedIndices)[0];
+        draftPaletteColors[targetIdx] = nextHex;
+        renderIndexedPaletteGrid();
+    }
 }
 
 wheel.addEventListener("pointerdown", event => {
@@ -760,7 +827,14 @@ wheel.addEventListener("keydown", event => {
     event.preventDefault();
 
     const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
-    updateColor(rgbObjectToHex(rgb));
+    const nextHex = rgbObjectToHex(rgb);
+    updateColor(nextHex);
+
+    if (activeTool === "replace-single" && selectedIndices.size === 1) {
+        const targetIdx = Array.from(selectedIndices)[0];
+        draftPaletteColors[targetIdx] = nextHex;
+        renderIndexedPaletteGrid();
+    }
 });
 
 // ==========================================
@@ -879,6 +953,10 @@ async function loadPaletteFile(file) {
         return;
     }
 
+    if (isEditingPalette) {
+        exitPaletteEditMode({ discard: true });
+    }
+
     imageLoaded = false;
     imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
     imageCtx.clearRect(0, 0, wheelSize, wheelSize);
@@ -896,6 +974,10 @@ async function loadPaletteFile(file) {
 
 function loadLocalImage(file) {
     if (!file || !imageCacheCtx) return;
+
+    if (isEditingPalette) {
+        exitPaletteEditMode({ discard: true });
+    }
 
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -955,6 +1037,10 @@ function handleSelectedFile(file) {
 }
 
 function clearLoadedImage() {
+    if (isEditingPalette) {
+        exitPaletteEditMode({ discard: true });
+    }
+
     imageLoaded = false;
     imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
     imageCtx.clearRect(0, 0, wheelSize, wheelSize);
@@ -1041,7 +1127,7 @@ imageCanvas.addEventListener("keydown", event => {
 });
 
 // ==========================================
-// INDEXED PALETTE, QUANTIZATION & EXPORT
+// INDEXED PALETTE, QUANTIZATION, EDITING & EXPORT
 // ==========================================
 
 function inspectNativeImage(img, maxColors = 256) {
@@ -1240,6 +1326,359 @@ function quantizeImageTo256(
     return palette.map(entry => entry.hex);
 }
 
+function getActivePaletteColors() {
+    return isEditingPalette ? draftPaletteColors : indexedPaletteColors;
+}
+
+function updateEditToolbarState() {
+    const count = selectedIndices.size;
+    const hasSelection = count > 0;
+
+    if (moveArmed) {
+        elements.paletteEditStatus.textContent = `${count} selected — click a swatch to move here`;
+    } else if (isEditingPalette) {
+        elements.paletteEditStatus.textContent = `${count} selected (drag to reorder)`;
+    }
+
+    elements.editReplaceBtn.disabled = !hasSelection;
+    elements.editReplaceBtn.textContent = count > 1 ? "Shift drift" : "Replace";
+    elements.editMoveBtn.disabled = !hasSelection;
+    elements.editMoveBtn.classList.toggle("active", moveArmed);
+    elements.editToneBtn.disabled = !hasSelection;
+    elements.editDeleteBtn.disabled = !hasSelection || draftPaletteColors.length <= 1;
+}
+
+function enterPaletteEditMode() {
+    if (indexedPaletteColors.length === 0) return;
+
+    setExportPopoverOpen(false);
+    isEditingPalette = true;
+    draftPaletteColors = [...indexedPaletteColors];
+    selectedIndices = new Set();
+    lastSelectedIndex = null;
+    moveArmed = false;
+    activeTool = null;
+    toolSnapshot = null;
+
+    elements.paletteEditBtn.hidden = true;
+    elements.exportMenuWrapper.hidden = true;
+    elements.paletteEditBar.hidden = false;
+    elements.paletteToolPopover.hidden = true;
+    elements.indexedPaletteMeta.textContent =
+        "Edit mode: click to select, Shift+click for range, or drag selected swatches to reorder.";
+
+    updateEditToolbarState();
+    renderIndexedPaletteGrid();
+}
+
+function exitPaletteEditMode({ discard = true } = {}) {
+    closePaletteTool({ restoreDraft: discard });
+
+    if (!discard) {
+        indexedPaletteColors = [...draftPaletteColors];
+        elements.indexedPaletteTitle.textContent = `Indexed ${indexedPaletteColors.length}-color palette`;
+        elements.indexedPaletteGrid.setAttribute("aria-label", `${indexedPaletteColors.length} indexed colors`);
+        elements.indexedPaletteMeta.textContent =
+            `${indexedPaletteColors.length} colors (edited). Tap any swatch to select it.`;
+        if (indexedPaletteColors.length > 0) {
+            updateColor(indexedPaletteColors[0]);
+        }
+    } else if (indexedPaletteColors.length > 0) {
+        elements.indexedPaletteMeta.textContent =
+            `${indexedPaletteColors.length} colors. Tap any swatch to select it.`;
+    }
+
+    isEditingPalette = false;
+    draftPaletteColors = [];
+    selectedIndices.clear();
+    lastSelectedIndex = null;
+    moveArmed = false;
+    dragState = null;
+
+    elements.paletteEditBar.hidden = true;
+    elements.paletteEditBtn.hidden = false;
+    elements.exportMenuWrapper.hidden = false;
+
+    renderIndexedPaletteGrid();
+}
+
+function captureToolSnapshot() {
+    toolSnapshot = new Map();
+    selectedIndices.forEach(idx => {
+        if (idx >= 0 && idx < draftPaletteColors.length) {
+            toolSnapshot.set(idx, draftPaletteColors[idx]);
+        }
+    });
+}
+
+function applyDriftsToSnapshot() {
+    if (!toolSnapshot) return;
+
+    const hueDelta = Number(elements.driftHueSlider.value) || 0;
+    const satDelta = Number(elements.driftSatSlider.value) || 0;
+    const lightDelta = Number(elements.driftLightSlider.value) || 0;
+
+    elements.driftHueValue.textContent = `${hueDelta > 0 ? "+" : ""}${hueDelta}°`;
+    elements.driftSatValue.textContent = `${satDelta > 0 ? "+" : ""}${satDelta}%`;
+    elements.driftLightValue.textContent = `${lightDelta > 0 ? "+" : ""}${lightDelta}%`;
+
+    toolSnapshot.forEach((origHex, idx) => {
+        const rgb = hexToRgb(origHex);
+        if (!rgb) return;
+        const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+        const nextH = normalizeHue(hsl.h + hueDelta);
+        const nextS = clamp(hsl.s + satDelta, 0, 100);
+        const nextL = clamp(hsl.l + lightDelta, 0, 100);
+        draftPaletteColors[idx] = rgbObjectToHex(hslToRgb(nextH, nextS, nextL));
+    });
+
+    renderIndexedPaletteGrid();
+}
+
+function openPaletteTool(mode) {
+    if (selectedIndices.size === 0) return;
+
+    moveArmed = false;
+    updateEditToolbarState();
+
+    if (mode === "replace" && selectedIndices.size === 1) {
+        activeTool = "replace-single";
+        elements.driftControls.hidden = true;
+        elements.paletteToolTitle.textContent = "Replace selected color";
+        const idx = Array.from(selectedIndices)[0];
+        updateColor(draftPaletteColors[idx]);
+        elements.paletteToolPopover.hidden = false;
+        mountWheelTo("popover");
+        return;
+    }
+
+    activeTool = mode === "tone" ? "tone-batch" : "replace-batch";
+    captureToolSnapshot();
+    mountWheelTo("studio");
+
+    elements.driftHueSlider.value = "0";
+    elements.driftSatSlider.value = "0";
+    elements.driftLightSlider.value = "0";
+    elements.driftHueValue.textContent = "0°";
+    elements.driftSatValue.textContent = "0%";
+    elements.driftLightValue.textContent = "0%";
+
+    if (activeTool === "tone-batch") {
+        elements.paletteToolTitle.textContent = `Tone drift (${selectedIndices.size} colors)`;
+        elements.driftHueSlider.closest(".drift-row").hidden = true;
+        elements.driftSatSlider.closest(".drift-row").hidden = true;
+    } else {
+        elements.paletteToolTitle.textContent = `Relative color drift (${selectedIndices.size} colors)`;
+        elements.driftHueSlider.closest(".drift-row").hidden = false;
+        elements.driftSatSlider.closest(".drift-row").hidden = false;
+    }
+
+    elements.driftControls.hidden = false;
+    elements.paletteToolPopover.hidden = false;
+}
+
+function closePaletteTool({ restoreDraft = false } = {}) {
+    if (restoreDraft && toolSnapshot) {
+        toolSnapshot.forEach((origHex, idx) => {
+            if (idx >= 0 && idx < draftPaletteColors.length) {
+                draftPaletteColors[idx] = origHex;
+            }
+        });
+        renderIndexedPaletteGrid();
+    }
+
+    activeTool = null;
+    toolSnapshot = null;
+    elements.paletteToolPopover.hidden = true;
+    elements.driftControls.hidden = true;
+    mountWheelTo("studio");
+}
+
+function moveSelectedIndicesTo(targetIndex) {
+    if (selectedIndices.size === 0) return;
+
+    const sortedSelected = Array.from(selectedIndices).sort((a, b) => a - b);
+    const movingColors = sortedSelected.map(i => draftPaletteColors[i]);
+    const movingSet = new Set(sortedSelected);
+
+    const remaining = [];
+    const remainingOrigIndices = [];
+    for (let i = 0; i < draftPaletteColors.length; i++) {
+        if (!movingSet.has(i)) {
+            remaining.push(draftPaletteColors[i]);
+            remainingOrigIndices.push(i);
+        }
+    }
+
+    let insertPos = 0;
+    for (let i = 0; i < targetIndex; i++) {
+        if (!movingSet.has(i)) insertPos++;
+    }
+    insertPos = clamp(insertPos, 0, remaining.length);
+
+    remaining.splice(insertPos, 0, ...movingColors);
+    draftPaletteColors = remaining;
+
+    selectedIndices = new Set(
+        movingColors.map((_, offset) => insertPos + offset)
+    );
+    lastSelectedIndex = insertPos;
+    moveArmed = false;
+    closePaletteTool({ restoreDraft: false });
+    updateEditToolbarState();
+    renderIndexedPaletteGrid();
+}
+
+function deleteSelectedIndices() {
+    if (selectedIndices.size === 0 || draftPaletteColors.length <= 1) return;
+
+    const nextColors = draftPaletteColors.filter((_, idx) => !selectedIndices.has(idx));
+    if (nextColors.length === 0) return;
+
+    draftPaletteColors = nextColors;
+    selectedIndices.clear();
+    lastSelectedIndex = null;
+    moveArmed = false;
+    closePaletteTool({ restoreDraft: false });
+    updateEditToolbarState();
+    renderIndexedPaletteGrid();
+}
+
+function computeDropIndexFromPoint(clientX, clientY) {
+    const swatches = Array.from(elements.indexedPaletteGrid.querySelectorAll(".indexed-swatch"));
+    if (swatches.length === 0) return 0;
+
+    for (let i = 0; i < swatches.length; i++) {
+        const rect = swatches[i].getBoundingClientRect();
+        if (
+            clientX >= rect.left &&
+            clientX <= rect.right &&
+            clientY >= rect.top &&
+            clientY <= rect.bottom
+        ) {
+            return clientX > rect.left + rect.width / 2 ? i + 1 : i;
+        }
+    }
+
+    return swatches.length;
+}
+
+function renderIndexedPaletteGrid() {
+    const colors = getActivePaletteColors();
+    elements.indexedPaletteGrid.replaceChildren();
+
+    const fragment = document.createDocumentFragment();
+    colors.forEach((hex, index) => {
+        const swatch = document.createElement("button");
+        swatch.type = "button";
+        swatch.className = "indexed-swatch";
+        swatch.dataset.index = String(index);
+        swatch.style.backgroundColor = hex;
+        swatch.title = isEditingPalette
+            ? `${hex} — Slot ${index + 1}`
+            : `${hex} — Click to select`;
+        swatch.setAttribute("aria-label", `Palette color ${index + 1}: ${hex}`);
+        swatch.setAttribute("role", "listitem");
+
+        if (isEditingPalette && selectedIndices.has(index)) {
+            swatch.classList.add("is-selected");
+            swatch.setAttribute("aria-pressed", "true");
+        }
+
+        if (dragState && dragState.active && dragState.dropIndex === index) {
+            swatch.classList.add("drop-target");
+        }
+
+        swatch.addEventListener("pointerdown", event => {
+            if (!isEditingPalette || event.button !== 0) return;
+            if (!selectedIndices.has(index)) return;
+
+            dragState = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                active: false,
+                dropIndex: null
+            };
+            swatch.setPointerCapture(event.pointerId);
+        });
+
+        swatch.addEventListener("pointermove", event => {
+            if (!dragState || dragState.pointerId !== event.pointerId) return;
+
+            const dist = Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY);
+            if (!dragState.active && dist > 8) {
+                dragState.active = true;
+                moveArmed = false;
+                closePaletteTool({ restoreDraft: false });
+            }
+
+            if (dragState.active) {
+                const nextDrop = computeDropIndexFromPoint(event.clientX, event.clientY);
+                if (dragState.dropIndex !== nextDrop) {
+                    dragState.dropIndex = nextDrop;
+                    elements.indexedPaletteGrid.querySelectorAll(".indexed-swatch").forEach((el, i) => {
+                        el.classList.toggle("drop-target", i === nextDrop);
+                    });
+                }
+            }
+        });
+
+        const finishSwatchPointer = event => {
+            if (!dragState || dragState.pointerId !== event.pointerId) return;
+            const wasDragging = dragState.active;
+            const dropIndex = dragState.dropIndex;
+            dragState = null;
+
+            if (wasDragging && dropIndex !== null) {
+                suppressNextClick = true;
+                moveSelectedIndicesTo(dropIndex);
+            }
+        };
+
+        swatch.addEventListener("pointerup", finishSwatchPointer);
+        swatch.addEventListener("pointercancel", finishSwatchPointer);
+
+        swatch.addEventListener("click", event => {
+            if (suppressNextClick) {
+                suppressNextClick = false;
+                return;
+            }
+
+            if (!isEditingPalette) {
+                updateColor(hex);
+                return;
+            }
+
+            if (moveArmed) {
+                moveSelectedIndicesTo(index);
+                return;
+            }
+
+            if (event.shiftKey && lastSelectedIndex !== null) {
+                const start = Math.min(lastSelectedIndex, index);
+                const end = Math.max(lastSelectedIndex, index);
+                for (let i = start; i <= end; i++) {
+                    selectedIndices.add(i);
+                }
+            } else if (selectedIndices.has(index)) {
+                selectedIndices.delete(index);
+            } else {
+                selectedIndices.add(index);
+            }
+
+            lastSelectedIndex = index;
+            closePaletteTool({ restoreDraft: false });
+            updateEditToolbarState();
+            renderIndexedPaletteGrid();
+        });
+
+        fragment.appendChild(swatch);
+    });
+
+    elements.indexedPaletteGrid.appendChild(fragment);
+}
+
 function renderIndexedPalette(colors, { sourceLabel = "Extracted from the loaded image" } = {}) {
     indexedPaletteColors = colors;
     elements.indexedPaletteGrid.replaceChildren();
@@ -1254,22 +1693,46 @@ function renderIndexedPalette(colors, { sourceLabel = "Extracted from the loaded
     elements.indexedPaletteMeta.textContent =
         `${colors.length} colors (${sourceLabel}). Tap any swatch to select it.`;
 
-    const fragment = document.createDocumentFragment();
-    colors.forEach((hex, index) => {
-        const swatch = document.createElement("button");
-        swatch.type = "button";
-        swatch.className = "indexed-swatch";
-        swatch.style.backgroundColor = hex;
-        swatch.title = `${hex} — Click to select`;
-        swatch.setAttribute("aria-label", `Select indexed color ${index + 1}: ${hex}`);
-        swatch.setAttribute("role", "listitem");
-        swatch.addEventListener("click", () => updateColor(hex));
-        fragment.appendChild(swatch);
-    });
-
-    elements.indexedPaletteGrid.appendChild(fragment);
+    renderIndexedPaletteGrid();
     elements.indexedPaletteSection.hidden = false;
 }
+
+elements.paletteEditBtn.addEventListener("click", enterPaletteEditMode);
+elements.savePaletteEditsBtn.addEventListener("click", () => exitPaletteEditMode({ discard: false }));
+elements.cancelPaletteEditsBtn.addEventListener("click", () => exitPaletteEditMode({ discard: true }));
+
+elements.editSelectAllBtn.addEventListener("click", () => {
+    selectedIndices = new Set(draftPaletteColors.map((_, i) => i));
+    closePaletteTool({ restoreDraft: false });
+    updateEditToolbarState();
+    renderIndexedPaletteGrid();
+});
+
+elements.editClearSelBtn.addEventListener("click", () => {
+    selectedIndices.clear();
+    lastSelectedIndex = null;
+    moveArmed = false;
+    closePaletteTool({ restoreDraft: false });
+    updateEditToolbarState();
+    renderIndexedPaletteGrid();
+});
+
+elements.editReplaceBtn.addEventListener("click", () => openPaletteTool("replace"));
+elements.editToneBtn.addEventListener("click", () => openPaletteTool("tone"));
+elements.editDeleteBtn.addEventListener("click", deleteSelectedIndices);
+
+elements.editMoveBtn.addEventListener("click", () => {
+    if (selectedIndices.size === 0) return;
+    closePaletteTool({ restoreDraft: false });
+    moveArmed = !moveArmed;
+    updateEditToolbarState();
+});
+
+elements.paletteToolCloseBtn.addEventListener("click", () => closePaletteTool({ restoreDraft: false }));
+
+elements.driftHueSlider.addEventListener("input", applyDriftsToSnapshot);
+elements.driftSatSlider.addEventListener("input", applyDriftsToSnapshot);
+elements.driftLightSlider.addEventListener("input", applyDriftsToSnapshot);
 
 function buildPaletteExportCanvas(colors, cellSize = 32, cols = 16) {
     const rows = Math.ceil(colors.length / cols);
@@ -1534,7 +1997,7 @@ function updateColor(hex) {
     elements.brightnessSlider.value = roundedV;
     elements.brightnessValue.textContent = `${roundedV}%`;
 
-    if (activeView === "studio") {
+    if (activeView === "studio" || activeTool === "replace-single") {
         drawWheel();
     } else if (activeView === "palettes" && imageLoaded) {
         drawImagePicker();
@@ -1623,7 +2086,14 @@ elements.brightnessSlider.addEventListener("input", event => {
     }
     currentHSV.v = clamp(Number(event.target.value), 0, 100);
     const rgb = hsvToRgb(scrubAnchorHue ?? currentHSV.h, currentHSV.s, currentHSV.v);
-    updateColor(rgbObjectToHex(rgb));
+    const nextHex = rgbObjectToHex(rgb);
+    updateColor(nextHex);
+
+    if (activeTool === "replace-single" && selectedIndices.size === 1) {
+        const targetIdx = Array.from(selectedIndices)[0];
+        draftPaletteColors[targetIdx] = nextHex;
+        renderIndexedPaletteGrid();
+    }
 });
 
 const finishBrightnessScrub = () => {
