@@ -777,7 +777,10 @@ function loadLocalImage(file) {
     img.onload = () => {
         URL.revokeObjectURL(objectUrl);
 
+        const inspection = inspectNativeImage(img, 256);
+
         imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
+        imageCacheCtx.imageSmoothingEnabled = !inspection.isIndexed;
 
         const scale = Math.min(wheelSize / img.width, wheelSize / img.height);
         const drawW = Math.max(1, Math.round(img.width * scale));
@@ -797,7 +800,7 @@ function loadLocalImage(file) {
 
         sampleImageCursor();
 
-        const indexedColors = quantizeImageTo256(imageCacheCtx, imageDrawRect, 256);
+        const indexedColors = quantizeImageTo256(imageCacheCtx, imageDrawRect, 256, inspection);
         renderIndexedPalette(indexedColors);
     };
 
@@ -897,7 +900,76 @@ imageCanvas.addEventListener("keydown", event => {
 // INDEXED PALETTE & PNG EXPORT
 // ==========================================
 
-function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
+function inspectNativeImage(img, maxColors = 256) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const pixelTotal = w * h;
+
+    if (!w || !h || pixelTotal > 4_000_000) {
+        return { isIndexed: false, exactColors: null };
+    }
+
+    const tempCanvas = document.createElement("canvas");
+    tempCanvas.width = w;
+    tempCanvas.height = h;
+    const tempCtx = tempCanvas.getContext("2d", { willReadFrequently: true });
+    if (!tempCtx) return { isIndexed: false, exactColors: null };
+
+    tempCtx.drawImage(img, 0, 0);
+    const data = tempCtx.getImageData(0, 0, w, h).data;
+
+    const counts = new Map();
+    let semiAlphaCount = 0;
+    let opaqueCount = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+        const a = data[i + 3];
+        if (a === 0) continue;
+        if (a < 255) semiAlphaCount++;
+        if (a < 128) continue;
+
+        opaqueCount++;
+        const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+        counts.set(key, (counts.get(key) || 0) + 1);
+
+        if (counts.size > maxColors) {
+            return { isIndexed: false, exactColors: null };
+        }
+    }
+
+    if (opaqueCount === 0) {
+        return { isIndexed: true, exactColors: [] };
+    }
+
+    const fringeRatio = semiAlphaCount / Math.max(1, opaqueCount + semiAlphaCount);
+    if (fringeRatio > 0.08) {
+        return { isIndexed: false, exactColors: null };
+    }
+
+    const exactColors = Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([key]) => rgbToHex((key >> 16) & 255, (key >> 8) & 255, key & 255));
+
+    return { isIndexed: true, exactColors };
+}
+
+function colorDistSq(a, b) {
+    const dr = a[0] - b[0];
+    const dg = a[1] - b[1];
+    const db = a[2] - b[2];
+    return dr * dr + dg * dg + db * db;
+}
+
+function quantizeImageTo256(
+    sourceCtx,
+    rect,
+    maxColors = 256,
+    { isIndexed = false, exactColors = null } = {}
+) {
+    if (isIndexed && Array.isArray(exactColors)) {
+        return exactColors.slice(0, maxColors);
+    }
+
     const { x, y, width, height } = rect;
     const data = sourceCtx.getImageData(x, y, width, height).data;
 
@@ -916,10 +988,11 @@ function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
     if (samples.length === 0) return [];
 
     const boxes = [samples];
+    const MIN_SPLIT_RANGE = 18;
 
     while (boxes.length < maxColors) {
         let splitIndex = -1;
-        let maxRange = -1;
+        let maxScore = -1;
         let splitChannel = 0;
 
         for (let i = 0; i < boxes.length; i++) {
@@ -944,15 +1017,17 @@ function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
             const gRange = gMax - gMin;
             const bRange = bMax - bMin;
             const range = Math.max(rRange, gRange, bRange);
+            if (range < MIN_SPLIT_RANGE) continue;
 
-            if (range > maxRange) {
-                maxRange = range;
+            const score = range * Math.sqrt(box.length);
+            if (score > maxScore) {
+                maxScore = score;
                 splitIndex = i;
                 splitChannel = range === rRange ? 0 : (range === gRange ? 1 : 2);
             }
         }
 
-        if (splitIndex === -1 || maxRange === 0) break;
+        if (splitIndex === -1) break;
 
         const target = boxes.splice(splitIndex, 1)[0];
         target.sort((a, b) => a[splitChannel] - b[splitChannel]);
@@ -962,20 +1037,46 @@ function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
         boxes.push(target.slice(mid));
     }
 
+    const minCount = Math.max(1, Math.floor(samples.length * 0.0025));
+    const MERGE_DIST_SQ = 18 * 18;
+
+    const clusters = boxes
+        .map(box => {
+            let rSum = 0, gSum = 0, bSum = 0;
+            for (const p of box) {
+                rSum += p[0];
+                gSum += p[1];
+                bSum += p[2];
+            }
+            const n = box.length;
+            return { rgb: [rSum / n, gSum / n, bSum / n], count: n };
+        })
+        .filter(c => c.count >= minCount)
+        .sort((a, b) => b.count - a.count);
+
+    const merged = [];
+    for (const cluster of clusters) {
+        const existing = merged.find(m => colorDistSq(m.rgb, cluster.rgb) <= MERGE_DIST_SQ);
+        if (existing) {
+            const total = existing.count + cluster.count;
+            existing.rgb = [
+                (existing.rgb[0] * existing.count + cluster.rgb[0] * cluster.count) / total,
+                (existing.rgb[1] * existing.count + cluster.rgb[1] * cluster.count) / total,
+                (existing.rgb[2] * existing.count + cluster.rgb[2] * cluster.count) / total
+            ];
+            existing.count = total;
+        } else {
+            merged.push({ rgb: [...cluster.rgb], count: cluster.count });
+        }
+    }
+
     const seen = new Set();
     const palette = [];
 
-    for (const box of boxes) {
-        let rSum = 0, gSum = 0, bSum = 0;
-        for (const p of box) {
-            rSum += p[0];
-            gSum += p[1];
-            bSum += p[2];
-        }
-        const n = box.length;
-        const r = Math.round(rSum / n);
-        const g = Math.round(gSum / n);
-        const b = Math.round(bSum / n);
+    for (const c of merged) {
+        const r = Math.round(c.rgb[0]);
+        const g = Math.round(c.rgb[1]);
+        const b = Math.round(c.rgb[2]);
         const hex = rgbToHex(r, g, b);
 
         if (!seen.has(hex)) {
@@ -983,6 +1084,8 @@ function quantizeImageTo256(sourceCtx, rect, maxColors = 256) {
             const hsl = rgbToHsl(r, g, b);
             palette.push({ hex, h: hsl.h, s: hsl.s, l: hsl.l });
         }
+
+        if (palette.length >= maxColors) break;
     }
 
     palette.sort((a, b) => {
