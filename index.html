@@ -268,14 +268,14 @@
 
         </div>
 
-        <!-- VIEW 2: PALETTES (IMAGE ANALYZER ONLY) -->
+        <!-- VIEW 2: PALETTES (IMAGE ANALYZER + ACT/GPL) -->
         <div id="view-palettes" data-view-panel="palettes" hidden>
 
             <section class="palette-analyzer-section">
                 <div class="section-heading">
                     <div>
                         <h2>Image color analyzer</h2>
-                        <p>Sample pixels directly and quantize images into an indexed palette.</p>
+                        <p>Sample pixels, quantize images, or load Adobe .act and GIMP .gpl palettes.</p>
                     </div>
                 </div>
 
@@ -296,18 +296,18 @@
                             ></canvas>
 
                             <div class="image-empty-state" id="imageEmptyState">
-                                <p>Load a local image to sample colors directly from it.</p>
+                                <p>Load a local image, .act table, or .gpl palette to inspect colors.</p>
                             </div>
 
                             <div class="image-actions">
                                 <input
                                     type="file"
                                     id="imageUploadInput"
-                                    accept="image/*"
+                                    accept="image/*,.act,.gpl"
                                     hidden
                                 >
                                 <button type="button" class="action-button" id="chooseImageBtn">
-                                    Choose image
+                                    Choose file
                                 </button>
                                 <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
                                     Clear
@@ -334,9 +334,38 @@
                         <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
                     </div>
 
-                    <button type="button" class="action-button export-button" id="exportPalettePngBtn">
-                        Export PNG
-                    </button>
+                    <div class="export-menu-wrapper">
+                        <button
+                            type="button"
+                            class="action-button export-button"
+                            id="exportPaletteBtn"
+                            aria-expanded="false"
+                            aria-controls="exportFormatPopover"
+                        >
+                            Export
+                        </button>
+
+                        <div
+                            class="export-popover"
+                            id="exportFormatPopover"
+                            role="menu"
+                            aria-label="Choose palette export format"
+                            hidden
+                        >
+                            <button type="button" class="export-option" role="menuitem" data-export-format="png">
+                                <strong>PNG</strong>
+                                <span>Swatch grid image</span>
+                            </button>
+                            <button type="button" class="export-option" role="menuitem" data-export-format="act">
+                                <strong>ACT</strong>
+                                <span>Adobe Color Table</span>
+                            </button>
+                            <button type="button" class="export-option" role="menuitem" data-export-format="gpl">
+                                <strong>GPL</strong>
+                                <span>GIMP Palette text</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <article class="harmony-card indexed-card">
@@ -376,7 +405,7 @@
                         <h3>Keyboard Controls</h3>
                         <p><strong>Color Selector:</strong> Arrow keys adjust hue/saturation; Shift + Left/Right jumps 10°.</p>
                         <p><strong>Image Sampler:</strong> Arrow keys move the sample cursor across the image.</p>
-                        <p><strong>Popovers:</strong> Escape closes the spectrum picker or inspector.</p>
+                        <p><strong>Popovers:</strong> Escape closes menus, the spectrum picker, or inspector.</p>
                     </article>
                 </div>
             </section>
