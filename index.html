@@ -82,33 +82,35 @@
                             </div>
                         </div>
 
-                        <canvas
-                            id="colorWheel"
-                            width="320"
-                            height="320"
-                            aria-label="Interactive HSV color selector. Left and right arrows adjust hue; up and down arrows adjust saturation."
-                            aria-roledescription="2D color selector"
-                            role="slider"
-                            tabindex="0"
-                            aria-valuemin="0"
-                            aria-valuemax="360"
-                            aria-valuenow="254"
-                            aria-valuetext="254 degrees hue, 60% saturation, 84% value"
-                        ></canvas>
+                        <div class="wheel-host" id="wheelHostStudio">
+                            <canvas
+                                id="colorWheel"
+                                width="320"
+                                height="320"
+                                aria-label="Interactive HSV color selector. Left and right arrows adjust hue; up and down arrows adjust saturation."
+                                aria-roledescription="2D color selector"
+                                role="slider"
+                                tabindex="0"
+                                aria-valuemin="0"
+                                aria-valuemax="360"
+                                aria-valuenow="254"
+                                aria-valuetext="254 degrees hue, 60% saturation, 84% value"
+                            ></canvas>
 
-                        <div class="brightness-control" id="brightnessControl">
-                            <label for="brightnessSlider">
-                                Brightness
-                                <output id="brightnessValue">84%</output>
-                            </label>
+                            <div class="brightness-control" id="brightnessControl">
+                                <label for="brightnessSlider">
+                                    Brightness
+                                    <output id="brightnessValue">84%</output>
+                                </label>
 
-                            <input
-                                type="range"
-                                id="brightnessSlider"
-                                min="0"
-                                max="100"
-                                value="84"
-                            >
+                                <input
+                                    type="range"
+                                    id="brightnessSlider"
+                                    min="0"
+                                    max="100"
+                                    value="84"
+                                >
+                            </div>
                         </div>
                     </div>
 
@@ -334,37 +336,89 @@
                         <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
                     </div>
 
-                    <div class="export-menu-wrapper">
-                        <button
-                            type="button"
-                            class="action-button export-button"
-                            id="exportPaletteBtn"
-                            aria-expanded="false"
-                            aria-controls="exportFormatPopover"
-                        >
-                            Export
+                    <div class="palette-actions-row">
+                        <button type="button" class="action-button secondary" id="paletteEditBtn">
+                            Edit
                         </button>
 
-                        <div
-                            class="export-popover"
-                            id="exportFormatPopover"
-                            role="menu"
-                            aria-label="Choose palette export format"
-                            hidden
-                        >
-                            <button type="button" class="export-option" role="menuitem" data-export-format="png">
-                                <strong>PNG</strong>
-                                <span>Swatch grid image</span>
+                        <div class="export-menu-wrapper" id="exportMenuWrapper">
+                            <button
+                                type="button"
+                                class="action-button export-button"
+                                id="exportPaletteBtn"
+                                aria-expanded="false"
+                                aria-controls="exportFormatPopover"
+                            >
+                                Export
                             </button>
-                            <button type="button" class="export-option" role="menuitem" data-export-format="act">
-                                <strong>ACT</strong>
-                                <span>Adobe Color Table</span>
-                            </button>
-                            <button type="button" class="export-option" role="menuitem" data-export-format="gpl">
-                                <strong>GPL</strong>
-                                <span>GIMP Palette text</span>
-                            </button>
+
+                            <div
+                                class="export-popover"
+                                id="exportFormatPopover"
+                                role="menu"
+                                aria-label="Choose palette export format"
+                                hidden
+                            >
+                                <button type="button" class="export-option" role="menuitem" data-export-format="png">
+                                    <strong>PNG</strong>
+                                    <span>Swatch grid image</span>
+                                </button>
+                                <button type="button" class="export-option" role="menuitem" data-export-format="act">
+                                    <strong>ACT</strong>
+                                    <span>Adobe Color Table</span>
+                                </button>
+                                <button type="button" class="export-option" role="menuitem" data-export-format="gpl">
+                                    <strong>GPL</strong>
+                                    <span>GIMP Palette text</span>
+                                </button>
+                            </div>
                         </div>
+                    </div>
+                </div>
+
+                <div class="palette-edit-bar" id="paletteEditBar" hidden>
+                    <div class="edit-bar-top">
+                        <span class="edit-status" id="paletteEditStatus">0 selected</span>
+                        <div class="edit-bar-actions">
+                            <button type="button" class="edit-chip-btn" id="editSelectAllBtn">Select all</button>
+                            <button type="button" class="edit-chip-btn" id="editClearSelBtn">Clear selection</button>
+                            <button type="button" class="edit-chip-btn" id="editReplaceBtn" disabled>Replace</button>
+                            <button type="button" class="edit-chip-btn" id="editMoveBtn" disabled>Move</button>
+                            <button type="button" class="edit-chip-btn" id="editToneBtn" disabled>Tone</button>
+                            <button type="button" class="edit-chip-btn danger" id="editDeleteBtn" disabled>Delete</button>
+                        </div>
+                    </div>
+
+                    <div class="edit-bar-commit">
+                        <button type="button" class="action-button" id="savePaletteEditsBtn">Save edits</button>
+                        <button type="button" class="action-button secondary" id="cancelPaletteEditsBtn">Cancel</button>
+                    </div>
+                </div>
+
+                <div class="palette-tool-popover" id="paletteToolPopover" role="dialog" aria-label="Palette color editor" hidden>
+                    <div class="popover-header">
+                        <strong id="paletteToolTitle">Replace color</strong>
+                        <button type="button" class="popover-close" id="paletteToolCloseBtn" aria-label="Close editor tool">&times;</button>
+                    </div>
+
+                    <div class="wheel-host" id="wheelHostPopover" hidden></div>
+
+                    <div class="drift-controls" id="driftControls" hidden>
+                        <label class="drift-row" for="driftHueSlider">
+                            <span>Hue drift</span>
+                            <output id="driftHueValue">0°</output>
+                            <input type="range" id="driftHueSlider" min="-180" max="180" value="0">
+                        </label>
+                        <label class="drift-row" for="driftSatSlider">
+                            <span>Saturation drift</span>
+                            <output id="driftSatValue">0%</output>
+                            <input type="range" id="driftSatSlider" min="-100" max="100" value="0">
+                        </label>
+                        <label class="drift-row" for="driftLightSlider">
+                            <span>Tone / Lightness drift</span>
+                            <output id="driftLightValue">0%</output>
+                            <input type="range" id="driftLightSlider" min="-60" max="60" value="0">
+                        </label>
                     </div>
                 </div>
 
