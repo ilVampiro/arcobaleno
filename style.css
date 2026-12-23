@@ -254,6 +254,8 @@ p {
 
 .image-empty-state p {
     font-size: 13px;
+    color: var(--text);
+    overflow-wrap: anywhere;
 }
 
 .image-actions {
