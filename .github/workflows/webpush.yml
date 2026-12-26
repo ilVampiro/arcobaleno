@@ -19,7 +19,8 @@ jobs:
       - name: Prepare website
         run: |
           mkdir -p dist
-          cp index.html style.css app.js color.js dist/
+          cp index.html style.css app.js color.js i18n.js wheel.js quantize.js palette-editor.js dist/
+
           if [ -d assets ]; then
             cp -R assets dist/assets
           fi
