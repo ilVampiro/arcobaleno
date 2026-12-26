@@ -1,6 +1,6 @@
 /*
  * Arcobaleno - Internationalization (i18n)
- * Version 0.2.0
+ * Version 0.3.0
  */
 
 const STORAGE_KEY = "arcobaleno:locale";
@@ -45,11 +45,13 @@ const locales = {
         "base.secondary": "Secondary",
         "base.tertiary": "Tertiary",
 
-        // Tonal scale & Harmonies
-        "tonal.title": "Tonal scale",
-        "tonal.subtitle": "Shades and light tints derived from the active color.",
-        "tonal.heading": "Active hue ramp",
-        "tonal.unit": "TONES",
+        // Tonal groups & Harmonies
+        "tonal.title": "Tonal variations",
+        "tonal.subtitle": "Distinct tints, shades, and high-key lights from the active color.",
+        "tonal.tints": "Tints",
+        "tonal.shades": "Shades",
+        "tonal.lights": "Lights",
+        "tonal.unit": "SWATCHES",
         "harmonies.title": "Color harmonies",
         "harmonies.subtitle": "Balanced color-theory chords with supporting tones.",
         "harmonies.unit": "COLORS",
@@ -190,10 +192,12 @@ const locales = {
         "base.secondary": "Secundarios",
         "base.tertiary": "Terciarios",
 
-        "tonal.title": "Escala tonal",
-        "tonal.subtitle": "Sombras y luces derivadas del color activo.",
-        "tonal.heading": "Rampa del matiz activo",
-        "tonal.unit": "TONOS",
+        "tonal.title": "Variaciones tonales",
+        "tonal.subtitle": "Tintes, sombras y luces derivadas del color activo.",
+        "tonal.tints": "Tintes",
+        "tonal.shades": "Sombras",
+        "tonal.lights": "Luces",
+        "tonal.unit": "MUESTRAS",
         "harmonies.title": "Armonías de color",
         "harmonies.subtitle": "Acordes cromáticos equilibrados con tonos de apoyo.",
         "harmonies.unit": "COLORES",
