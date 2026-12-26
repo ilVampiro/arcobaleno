@@ -18,17 +18,17 @@
     <header class="app-header">
         <div class="brand">
             <h1>Arcobaleno</h1>
-            <span>COLOR LABORATORY</span>
+            <span data-i18n="brand.subtitle">COLOR LABORATORY</span>
         </div>
 
-        <nav class="main-nav" aria-label="Primary views">
-            <button type="button" class="nav-item active" data-view="studio" aria-current="page">
+        <nav class="main-nav" data-i18n-aria="nav.aria" aria-label="Primary views">
+            <button type="button" class="nav-item active" data-view="studio" data-i18n="nav.studio" aria-current="page">
                 Color Studio
             </button>
-            <button type="button" class="nav-item" data-view="palettes" aria-current="false">
+            <button type="button" class="nav-item" data-view="palettes" data-i18n="nav.palettes" aria-current="false">
                 Palettes
             </button>
-            <button type="button" class="nav-item" data-view="reference" aria-current="false">
+            <button type="button" class="nav-item" data-view="reference" data-i18n="nav.reference" aria-current="false">
                 Reference
             </button>
         </nav>
@@ -43,8 +43,8 @@
             <section class="color-section">
                 <div class="section-heading">
                     <div>
-                        <h2>Color explorer</h2>
-                        <p>Select, inspect and manipulate colors.</p>
+                        <h2 data-i18n="studio.title">Color explorer</h2>
+                        <p data-i18n="studio.subtitle">Select, inspect and manipulate colors.</p>
                     </div>
                 </div>
 
@@ -52,13 +52,14 @@
 
                     <div class="selector-panel">
                         <div class="selector-header">
-                            <h3 id="selectorTitle">Color wheel</h3>
+                            <h3 id="selectorTitle" data-i18n="selector.wheel">Color wheel</h3>
 
-                            <div class="mode-toggle" role="group" aria-label="Color wheel shape">
+                            <div class="mode-toggle" role="group" data-i18n-aria="selector.modeAria" aria-label="Color wheel shape">
                                 <button
                                     type="button"
                                     class="mode-button active"
                                     data-wheel-shape="wheel"
+                                    data-i18n="selector.mode.wheel"
                                     aria-pressed="true"
                                 >
                                     Wheel
@@ -67,6 +68,7 @@
                                     type="button"
                                     class="mode-button"
                                     data-wheel-shape="triangle"
+                                    data-i18n="selector.mode.triangle"
                                     aria-pressed="false"
                                 >
                                     Triangle
@@ -75,6 +77,7 @@
                                     type="button"
                                     class="mode-button"
                                     data-wheel-shape="square"
+                                    data-i18n="selector.mode.square"
                                     aria-pressed="false"
                                 >
                                     Square
@@ -87,6 +90,7 @@
                                 id="colorWheel"
                                 width="320"
                                 height="320"
+                                data-i18n-aria="selector.canvasAria"
                                 aria-label="Interactive HSV color selector. Left and right arrows adjust hue; up and down arrows adjust saturation."
                                 aria-roledescription="2D color selector"
                                 role="slider"
@@ -99,7 +103,7 @@
 
                             <div class="brightness-control" id="brightnessControl">
                                 <label for="brightnessSlider">
-                                    Brightness
+                                    <span data-i18n="selector.brightness">Brightness</span>
                                     <output id="brightnessValue">84%</output>
                                 </label>
 
@@ -118,7 +122,7 @@
                         <div class="color-preview" id="colorPreview"></div>
 
                         <div class="preview-information">
-                            <span class="eyebrow">CURRENT COLOR</span>
+                            <span class="eyebrow" data-i18n="preview.currentColor">CURRENT COLOR</span>
                             <strong id="currentHex">#7656D6</strong>
                         </div>
                     </div>
@@ -126,8 +130,8 @@
                     <div class="controls-panel base-picker-launcher">
                         <div class="base-picker-row">
                             <div>
-                                <span class="eyebrow">BASE COLOR PICKS</span>
-                                <p class="base-picker-copy">Fixed primary, secondary &amp; tertiary swatches.</p>
+                                <span class="eyebrow" data-i18n="base.eyebrow">BASE COLOR PICKS</span>
+                                <p class="base-picker-copy" data-i18n="base.copy">Fixed primary, secondary &amp; tertiary swatches.</p>
                             </div>
 
                             <button
@@ -138,7 +142,7 @@
                                 aria-controls="basePickerPopover"
                             >
                                 <span class="rainbow-dot" aria-hidden="true"></span>
-                                <span>Spectrum picks</span>
+                                <span data-i18n="base.button">Spectrum picks</span>
                             </button>
                         </div>
 
@@ -146,15 +150,17 @@
                             class="base-picker-popover"
                             id="basePickerPopover"
                             role="region"
+                            data-i18n-aria="base.regionAria"
                             aria-label="Fixed base color picks"
                             hidden
                         >
                             <div class="popover-header">
-                                <span class="eyebrow">BASE PICKS</span>
+                                <span class="eyebrow" data-i18n="base.popoverTitle">BASE PICKS</span>
                                 <button
                                     type="button"
                                     class="popover-close"
                                     id="basePickerCloseBtn"
+                                    data-i18n-aria="base.closeAria"
                                     aria-label="Close base color picks"
                                 >
                                     &times;
@@ -162,7 +168,7 @@
                             </div>
 
                             <div class="base-group">
-                                <span class="base-group-label">Primary</span>
+                                <span class="base-group-label" data-i18n="base.primary">Primary</span>
                                 <div class="base-swatch-row">
                                     <button type="button" class="base-swatch" data-base-hex="#FF0000" style="--swatch: #FF0000" title="Red (#FF0000)" aria-label="Select primary Red"></button>
                                     <button type="button" class="base-swatch" data-base-hex="#00FF00" style="--swatch: #00FF00" title="Green (#00FF00)" aria-label="Select primary Green"></button>
@@ -171,7 +177,7 @@
                             </div>
 
                             <div class="base-group">
-                                <span class="base-group-label">Secondary</span>
+                                <span class="base-group-label" data-i18n="base.secondary">Secondary</span>
                                 <div class="base-swatch-row">
                                     <button type="button" class="base-swatch" data-base-hex="#FFFF00" style="--swatch: #FFFF00" title="Yellow (#FFFF00)" aria-label="Select secondary Yellow"></button>
                                     <button type="button" class="base-swatch" data-base-hex="#00FFFF" style="--swatch: #00FFFF" title="Cyan (#00FFFF)" aria-label="Select secondary Cyan"></button>
@@ -180,7 +186,7 @@
                             </div>
 
                             <div class="base-group">
-                                <span class="base-group-label">Tertiary</span>
+                                <span class="base-group-label" data-i18n="base.tertiary">Tertiary</span>
                                 <div class="base-swatch-row tertiary">
                                     <button type="button" class="base-swatch" data-base-hex="#FF8000" style="--swatch: #FF8000" title="Orange (#FF8000)" aria-label="Select tertiary Orange"></button>
                                     <button type="button" class="base-swatch" data-base-hex="#80FF00" style="--swatch: #80FF00" title="Chartreuse (#80FF00)" aria-label="Select tertiary Chartreuse"></button>
@@ -200,15 +206,15 @@
             <section class="tonal-section">
                 <div class="section-heading">
                     <div>
-                        <h2>Tonal scale</h2>
-                        <p>Shades and light tints derived from the active color.</p>
+                        <h2 data-i18n="tonal.title">Tonal scale</h2>
+                        <p data-i18n="tonal.subtitle">Shades and light tints derived from the active color.</p>
                     </div>
                 </div>
 
                 <article class="harmony-card">
                     <div class="harmony-heading">
-                        <h3>Active hue ramp</h3>
-                        <span id="tonalScaleCount">10 TONES</span>
+                        <h3 data-i18n="tonal.heading">Active hue ramp</h3>
+                        <span>10 TONES</span>
                     </div>
                     <div class="palette palette-scale" id="tonalScale"></div>
                 </article>
@@ -218,8 +224,8 @@
             <section class="harmony-section">
                 <div class="section-heading">
                     <div>
-                        <h2>Color harmonies</h2>
-                        <p>Balanced color-theory chords with supporting tones.</p>
+                        <h2 data-i18n="harmonies.title">Color harmonies</h2>
+                        <p data-i18n="harmonies.subtitle">Balanced color-theory chords with supporting tones.</p>
                     </div>
                 </div>
 
@@ -227,7 +233,7 @@
 
                     <article class="harmony-card">
                         <div class="harmony-heading">
-                            <h3>Complementary</h3>
+                            <h3 data-i18n="harmonies.complementary">Complementary</h3>
                             <span>6 COLORS</span>
                         </div>
                         <div class="palette" id="complementary"></div>
@@ -235,7 +241,7 @@
 
                     <article class="harmony-card">
                         <div class="harmony-heading">
-                            <h3>Analogous</h3>
+                            <h3 data-i18n="harmonies.analogous">Analogous</h3>
                             <span>5 COLORS</span>
                         </div>
                         <div class="palette" id="analogous"></div>
@@ -243,7 +249,7 @@
 
                     <article class="harmony-card">
                         <div class="harmony-heading">
-                            <h3>Triadic</h3>
+                            <h3 data-i18n="harmonies.triadic">Triadic</h3>
                             <span>6 COLORS</span>
                         </div>
                         <div class="palette" id="triadic"></div>
@@ -251,7 +257,7 @@
 
                     <article class="harmony-card">
                         <div class="harmony-heading">
-                            <h3>Split Complementary</h3>
+                            <h3 data-i18n="harmonies.splitComplementary">Split Complementary</h3>
                             <span>6 COLORS</span>
                         </div>
                         <div class="palette" id="splitComplementary"></div>
@@ -259,7 +265,7 @@
 
                     <article class="harmony-card">
                         <div class="harmony-heading">
-                            <h3>Tetradic</h3>
+                            <h3 data-i18n="harmonies.tetradic">Tetradic</h3>
                             <span>4 COLORS</span>
                         </div>
                         <div class="palette" id="tetradic"></div>
@@ -276,15 +282,15 @@
             <section class="palette-analyzer-section">
                 <div class="section-heading">
                     <div>
-                        <h2>Image color analyzer</h2>
-                        <p>Sample pixels, quantize images, or load Adobe .act and GIMP .gpl palettes.</p>
+                        <h2 data-i18n="palettes.title">Image color analyzer</h2>
+                        <p data-i18n="palettes.subtitle">Sample pixels, quantize images, or load Adobe .act and GIMP .gpl palettes.</p>
                     </div>
                 </div>
 
                 <div class="palette-analyzer-layout">
                     <div class="selector-panel">
                         <div class="selector-header">
-                            <h3>Image sampler</h3>
+                            <h3 data-i18n="palettes.samplerTitle">Image sampler</h3>
                         </div>
 
                         <div class="image-picker-panel" id="imagePickerPanel">
@@ -293,12 +299,13 @@
                                 width="320"
                                 height="320"
                                 tabindex="0"
+                                data-i18n-aria="palettes.canvasAria"
                                 aria-label="Image color picker. Click, drag, or use arrow keys to sample a pixel color."
                                 hidden
                             ></canvas>
 
                             <div class="image-empty-state" id="imageEmptyState">
-                                <p id="imageEmptyMessage">Load a local image, .act table, or .gpl palette to inspect colors.</p>
+                                <p id="imageEmptyMessage" data-i18n="palettes.emptyDefault">Load a local image, .act table, or .gpl palette to inspect colors.</p>
                             </div>
 
                             <div class="image-actions">
@@ -308,10 +315,10 @@
                                     accept="image/*,.act,.gpl"
                                     hidden
                                 >
-                                <button type="button" class="action-button" id="chooseImageBtn">
+                                <button type="button" class="action-button" id="chooseImageBtn" data-i18n="palettes.chooseFile">
                                     Choose file
                                 </button>
-                                <button type="button" class="action-button secondary" id="clearImageBtn" hidden>
+                                <button type="button" class="action-button secondary" id="clearImageBtn" data-i18n="palettes.clear" hidden>
                                     Clear
                                 </button>
                             </div>
@@ -322,7 +329,7 @@
                         <div class="color-preview" id="paletteColorPreview"></div>
 
                         <div class="preview-information">
-                            <span class="eyebrow">SAMPLED COLOR</span>
+                            <span class="eyebrow" data-i18n="preview.sampledColor">SAMPLED COLOR</span>
                             <strong id="paletteCurrentHex">#7656D6</strong>
                         </div>
                     </div>
@@ -332,12 +339,12 @@
             <section class="indexed-palette-section" id="indexedPaletteSection" hidden>
                 <div class="section-heading indexed-heading">
                     <div>
-                        <h2 id="indexedPaletteTitle">Indexed palette</h2>
+                        <h2 id="indexedPaletteTitle" data-i18n="palettes.indexedTitleDefault">Indexed palette</h2>
                         <p id="indexedPaletteMeta">Extracted from the loaded image. Tap any swatch to select it.</p>
                     </div>
 
                     <div class="palette-actions-row">
-                        <button type="button" class="action-button secondary" id="paletteEditBtn">
+                        <button type="button" class="action-button secondary" id="paletteEditBtn" data-i18n="actions.edit">
                             Edit
                         </button>
 
@@ -346,6 +353,7 @@
                                 type="button"
                                 class="action-button export-button"
                                 id="exportPaletteBtn"
+                                data-i18n="actions.export"
                                 aria-expanded="false"
                                 aria-controls="exportFormatPopover"
                             >
@@ -356,20 +364,21 @@
                                 class="export-popover"
                                 id="exportFormatPopover"
                                 role="menu"
+                                data-i18n-aria="export.menuAria"
                                 aria-label="Choose palette export format"
                                 hidden
                             >
                                 <button type="button" class="export-option" role="menuitem" data-export-format="png">
                                     <strong>PNG</strong>
-                                    <span>Swatch grid image</span>
+                                    <span data-i18n="export.pngSub">Swatch grid image</span>
                                 </button>
                                 <button type="button" class="export-option" role="menuitem" data-export-format="act">
                                     <strong>ACT</strong>
-                                    <span>Adobe Color Table</span>
+                                    <span data-i18n="export.actSub">Adobe Color Table</span>
                                 </button>
                                 <button type="button" class="export-option" role="menuitem" data-export-format="gpl">
                                     <strong>GPL</strong>
-                                    <span>GIMP Palette text</span>
+                                    <span data-i18n="export.gplSub">GIMP Palette text</span>
                                 </button>
                             </div>
                         </div>
@@ -380,42 +389,44 @@
                     <div class="edit-bar-top">
                         <span class="edit-status" id="paletteEditStatus">0 selected</span>
                         <div class="edit-bar-actions">
-                            <button type="button" class="edit-chip-btn" id="editSelectAllBtn">Select all</button>
-                            <button type="button" class="edit-chip-btn" id="editClearSelBtn">Clear selection</button>
-                            <button type="button" class="edit-chip-btn" id="editReplaceBtn" disabled>Replace</button>
-                            <button type="button" class="edit-chip-btn" id="editMoveBtn" disabled>Move</button>
-                            <button type="button" class="edit-chip-btn" id="editToneBtn" disabled>Tone</button>
-                            <button type="button" class="edit-chip-btn danger" id="editDeleteBtn" disabled>Delete</button>
+                            <button type="button" class="edit-chip-btn" id="editSelectAllBtn" data-i18n="editor.selectAll">Select all</button>
+                            <button type="button" class="edit-chip-btn" id="editClearSelBtn" data-i18n="editor.clearSel">Clear selection</button>
+                            <button type="button" class="edit-chip-btn" id="editReplaceBtn" disabled data-i18n="editor.replace">Replace</button>
+                            <button type="button" class="edit-chip-btn" id="editMoveBtn" disabled data-i18n="editor.move">Move</button>
+                            <button type="button" class="edit-chip-btn" id="editToneBtn" disabled data-i18n="editor.tone">Tone</button>
+                            <button type="button" class="edit-chip-btn danger" id="editDeleteBtn" disabled data-i18n="editor.delete">Delete</button>
+                            <button type="button" class="edit-chip-btn" id="editUndoBtn" disabled data-i18n="editor.undo">Undo</button>
+                            <button type="button" class="edit-chip-btn" id="editRedoBtn" disabled data-i18n="editor.redo">Redo</button>
                         </div>
                     </div>
 
                     <div class="edit-bar-commit">
-                        <button type="button" class="action-button" id="savePaletteEditsBtn">Save edits</button>
-                        <button type="button" class="action-button secondary" id="cancelPaletteEditsBtn">Cancel</button>
+                        <button type="button" class="action-button" id="savePaletteEditsBtn" data-i18n="editor.save">Save edits</button>
+                        <button type="button" class="action-button secondary" id="cancelPaletteEditsBtn" data-i18n="editor.cancel">Cancel</button>
                     </div>
                 </div>
 
-                <div class="palette-tool-popover" id="paletteToolPopover" role="dialog" aria-label="Palette color editor" hidden>
+                <div class="palette-tool-popover" id="paletteToolPopover" role="dialog" data-i18n-aria="editor.dialogAria" aria-label="Palette color editor" hidden>
                     <div class="popover-header">
                         <strong id="paletteToolTitle">Replace color</strong>
-                        <button type="button" class="popover-close" id="paletteToolCloseBtn" aria-label="Close editor tool">&times;</button>
+                        <button type="button" class="popover-close" id="paletteToolCloseBtn" data-i18n-aria="editor.closeToolAria" aria-label="Close editor tool">&times;</button>
                     </div>
 
                     <div class="wheel-host" id="wheelHostPopover" hidden></div>
 
                     <div class="drift-controls" id="driftControls" hidden>
                         <label class="drift-row" for="driftHueSlider">
-                            <span>Hue drift</span>
+                            <span data-i18n="editor.driftHue">Hue drift</span>
                             <output id="driftHueValue">0°</output>
                             <input type="range" id="driftHueSlider" min="-180" max="180" value="0">
                         </label>
                         <label class="drift-row" for="driftSatSlider">
-                            <span>Saturation drift</span>
+                            <span data-i18n="editor.driftSat">Saturation drift</span>
                             <output id="driftSatValue">0%</output>
                             <input type="range" id="driftSatSlider" min="-100" max="100" value="0">
                         </label>
                         <label class="drift-row" for="driftLightSlider">
-                            <span>Tone / Lightness drift</span>
+                            <span data-i18n="editor.driftLight">Tone / Lightness drift</span>
                             <output id="driftLightValue">0%</output>
                             <input type="range" id="driftLightSlider" min="-60" max="60" value="0">
                         </label>
@@ -435,31 +446,31 @@
             <section class="reference-section">
                 <div class="section-heading">
                     <div>
-                        <h2>Reference</h2>
-                        <p>Color representations, contrast ratios, and navigation shortcuts.</p>
+                        <h2 data-i18n="ref.title">Reference</h2>
+                        <p data-i18n="ref.subtitle">Color representations, contrast ratios, and navigation shortcuts.</p>
                     </div>
                 </div>
 
                 <div class="reference-grid">
                     <article class="harmony-card ref-card">
-                        <h3>Color Spaces</h3>
-                        <p><strong>HEX / RGB:</strong> sRGB display channels (0–255).</p>
-                        <p><strong>HSL / HSV:</strong> Cylindrical hue (0–360°), saturation, and lightness/value.</p>
-                        <p><strong>CMYK:</strong> Approximate subtractive conversion; final print depends on ICC profile.</p>
+                        <h3 data-i18n="ref.spacesTitle">Color Spaces</h3>
+                        <p><strong data-i18n="ref.spacesHexRgb">HEX / RGB:</strong> <span data-i18n="ref.spacesHexRgbDesc">sRGB display channels (0–255).</span></p>
+                        <p><strong data-i18n="ref.spacesHslHsv">HSL / HSV:</strong> <span data-i18n="ref.spacesHslHsvDesc">Cylindrical hue (0–360°), saturation, and lightness/value.</span></p>
+                        <p><strong data-i18n="ref.spacesCmyk">CMYK:</strong> <span data-i18n="ref.spacesCmykDesc">Approximate subtractive conversion; final print depends on ICC profile.</span></p>
                     </article>
 
                     <article class="harmony-card ref-card">
-                        <h3>WCAG Contrast</h3>
-                        <p><strong>AA Normal Text:</strong> At least 4.5:1 against background.</p>
-                        <p><strong>AA Large Text / UI:</strong> At least 3.0:1.</p>
-                        <p><strong>AAA Normal Text:</strong> At least 7.0:1.</p>
+                        <h3 data-i18n="ref.wcagTitle">WCAG Contrast</h3>
+                        <p><strong data-i18n="ref.wcagAANormal">AA Normal Text:</strong> <span data-i18n="ref.wcagAANormalDesc">At least 4.5:1 against background.</span></p>
+                        <p><strong data-i18n="ref.wcagAALarge">AA Large Text / UI:</strong> <span data-i18n="ref.wcagAALargeDesc">At least 3.0:1.</span></p>
+                        <p><strong data-i18n="ref.wcagAAA">AAA Normal Text:</strong> <span data-i18n="ref.wcagAAADesc">At least 7.0:1.</span></p>
                     </article>
 
                     <article class="harmony-card ref-card">
-                        <h3>Keyboard Controls</h3>
-                        <p><strong>Color Selector:</strong> Arrow keys adjust hue/saturation; Shift + Left/Right jumps 10°.</p>
-                        <p><strong>Image Sampler:</strong> Arrow keys move the sample cursor across the image.</p>
-                        <p><strong>Popovers:</strong> Escape closes menus, the spectrum picker, or inspector.</p>
+                        <h3 data-i18n="ref.keysTitle">Keyboard Controls</h3>
+                        <p><strong data-i18n="ref.keysSelector">Color Selector:</strong> <span data-i18n="ref.keysSelectorDesc">Arrow keys adjust hue/saturation; Shift + Left/Right jumps 10°.</span></p>
+                        <p><strong data-i18n="ref.keysSampler">Image Sampler:</strong> <span data-i18n="ref.keysSamplerDesc">Arrow keys move the sample cursor across the image.</span></p>
+                        <p><strong data-i18n="ref.keysPopovers">Popovers:</strong> <span data-i18n="ref.keysPopoversDesc">Escape closes menus, the spectrum picker, or inspector.</span></p>
                     </article>
                 </div>
             </section>
@@ -474,19 +485,21 @@
             class="inspector-panel"
             id="inspectorPanel"
             role="dialog"
+            data-i18n-aria="inspector.dialogAria"
             aria-label="Color conversions and contrast analysis"
             aria-modal="false"
             hidden
         >
             <div class="inspector-header">
                 <div>
-                    <h2>Inspector</h2>
-                    <span class="eyebrow">CONVERSIONS &amp; CONTRAST</span>
+                    <h2 data-i18n="inspector.title">Inspector</h2>
+                    <span class="eyebrow" data-i18n="inspector.subtitle">CONVERSIONS &amp; CONTRAST</span>
                 </div>
                 <button
                     type="button"
                     class="inspector-close"
                     id="inspectorCloseBtn"
+                    data-i18n-aria="inspector.closeAria"
                     aria-label="Close inspector"
                 >
                     &times;
@@ -498,7 +511,7 @@
                     <div class="conversion-row">
                         <div class="conversion-heading">
                             <h3>HEX</h3>
-                            <button type="button" class="copy-button" data-copy="hexInput">Copy</button>
+                            <button type="button" class="copy-button" data-copy="hexInput" data-i18n="inspector.copy">Copy</button>
                         </div>
                         <input
                             id="hexInput"
@@ -515,7 +528,7 @@
                     <div class="conversion-row">
                         <div class="conversion-heading">
                             <h3>RGB</h3>
-                            <button type="button" class="copy-button" data-copy="rgbInput">Copy</button>
+                            <button type="button" class="copy-button" data-copy="rgbInput" data-i18n="inspector.copy">Copy</button>
                         </div>
                         <input
                             id="rgbInput"
@@ -531,7 +544,7 @@
                     <div class="conversion-row">
                         <div class="conversion-heading">
                             <h3>HSL</h3>
-                            <button type="button" class="copy-button" data-copy="hslInput">Copy</button>
+                            <button type="button" class="copy-button" data-copy="hslInput" data-i18n="inspector.copy">Copy</button>
                         </div>
                         <input
                             id="hslInput"
@@ -547,7 +560,7 @@
                     <div class="conversion-row">
                         <div class="conversion-heading">
                             <h3>HSV</h3>
-                            <button type="button" class="copy-button" data-copy="hsvInput">Copy</button>
+                            <button type="button" class="copy-button" data-copy="hsvInput" data-i18n="inspector.copy">Copy</button>
                         </div>
                         <input
                             id="hsvInput"
@@ -563,7 +576,7 @@
                     <div class="conversion-row">
                         <div class="conversion-heading">
                             <h3>CMYK</h3>
-                            <button type="button" class="copy-button" data-copy="cmykInput">Copy</button>
+                            <button type="button" class="copy-button" data-copy="cmykInput" data-i18n="inspector.copy">Copy</button>
                         </div>
                         <input
                             id="cmykInput"
@@ -576,7 +589,7 @@
                         >
                     </div>
 
-                    <p class="conversion-note">
+                    <p class="conversion-note" data-i18n="inspector.cmykNote">
                         CMYK uses a mathematical RGB approximation. Print output depends on the active color profile.
                     </p>
                 </div>
@@ -585,15 +598,15 @@
 
                 <div class="analysis-compact">
                     <div class="analysis-tile">
-                        <span class="eyebrow">LUMINANCE</span>
+                        <span class="eyebrow" data-i18n="inspector.luminance">LUMINANCE</span>
                         <strong id="luminanceValue">0.0000</strong>
                     </div>
                     <div class="analysis-tile">
-                        <span class="eyebrow">VS WHITE</span>
+                        <span class="eyebrow" data-i18n="inspector.vsWhite">VS WHITE</span>
                         <strong id="whiteContrast">1.00:1</strong>
                     </div>
                     <div class="analysis-tile">
-                        <span class="eyebrow">VS BLACK</span>
+                        <span class="eyebrow" data-i18n="inspector.vsBlack">VS BLACK</span>
                         <strong id="blackContrast">1.00:1</strong>
                     </div>
                 </div>
@@ -606,16 +619,17 @@
             id="inspectorFab"
             aria-expanded="false"
             aria-controls="inspectorPanel"
+            data-i18n-title="inspector.fabTitle"
             title="Open conversions and contrast inspector"
         >
             <span class="fab-dot" id="fabColorDot" aria-hidden="true"></span>
-            <span>Data &amp; Contrast</span>
+            <span data-i18n="inspector.fab">Data &amp; Contrast</span>
         </button>
     </div>
 
     <footer>
         <span>ARCOBALENO</span>
-        <span>Color exploration, without limits.</span>
+        <span data-i18n="footer.tagline">Color exploration, without limits.</span>
     </footer>
 
 </body>
