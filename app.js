@@ -7,7 +7,7 @@ import {
     hsvToRgb,
     rgbToCmyk,
     cmykToRgb,
-    getTonalScale,
+    getTonalGroups,
     getHarmonies,
     getRelativeLuminanceFromRgb,
     getContrastRatio
@@ -736,7 +736,10 @@ function renderPalette(elementId, colors, unitKey = "harmonies.unit") {
 }
 
 function updateTonalScale(hex) {
-    renderPalette("tonalScale", getTonalScale(hex, 10), "tonal.unit");
+    const groups = getTonalGroups(hex, 5);
+    renderPalette("tonalTints", groups.tints, "tonal.unit");
+    renderPalette("tonalShades", groups.shades, "tonal.unit");
+    renderPalette("tonalLights", groups.lights, "tonal.unit");
 }
 
 function updateHarmonies(hex) {
