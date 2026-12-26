@@ -1,9 +1,13 @@
 /*
  * Arcobaleno - Internationalization (i18n)
- * Version 0.1.0
+ * Version 0.2.0
  */
 
 const STORAGE_KEY = "arcobaleno:locale";
+
+function hasOwnKey(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+}
 
 const locales = {
     en: {
@@ -153,6 +157,144 @@ const locales = {
 
         // Footer
         "footer.tagline": "Color exploration, without limits."
+    },
+    es: {
+        "brand.subtitle": "LABORATORIO DE COLOR",
+        "nav.aria": "Vistas principales",
+        "nav.studio": "Estudio de color",
+        "nav.palettes": "Paletas",
+        "nav.reference": "Referencia",
+
+        "studio.title": "Explorador de color",
+        "studio.subtitle": "Selecciona, inspecciona y manipula colores.",
+        "selector.wheel": "Rueda cromática",
+        "selector.triangle": "Triángulo cromático",
+        "selector.square": "Cuadrado cromático",
+        "selector.modeAria": "Forma del selector de color",
+        "selector.mode.wheel": "Rueda",
+        "selector.mode.triangle": "Triángulo",
+        "selector.mode.square": "Cuadrado",
+        "selector.canvasAria": "Selector HSV interactivo. Las flechas izquierda/derecha ajustan el matiz; arriba/abajo ajustan la saturación.",
+        "selector.canvasValueText": "matiz {h} grados, saturación {s}%, valor {v}%",
+        "selector.brightness": "Brillo",
+        "preview.currentColor": "COLOR ACTUAL",
+        "preview.sampledColor": "COLOR MUESTREADO",
+
+        "base.eyebrow": "BASES DE COLOR",
+        "base.copy": "Muestras fijas primarias, secundarias y terciarias.",
+        "base.button": "Espectro base",
+        "base.regionAria": "Colores base fijos",
+        "base.popoverTitle": "BASES",
+        "base.closeAria": "Cerrar colores base",
+        "base.primary": "Primarios",
+        "base.secondary": "Secundarios",
+        "base.tertiary": "Terciarios",
+
+        "tonal.title": "Escala tonal",
+        "tonal.subtitle": "Sombras y luces derivadas del color activo.",
+        "tonal.heading": "Rampa del matiz activo",
+        "tonal.unit": "TONOS",
+        "harmonies.title": "Armonías de color",
+        "harmonies.subtitle": "Acordes cromáticos equilibrados con tonos de apoyo.",
+        "harmonies.unit": "COLORES",
+        "harmonies.complementary": "Complementaria",
+        "harmonies.analogous": "Análoga",
+        "harmonies.triadic": "Triádica",
+        "harmonies.splitComplementary": "Complementaria dividida",
+        "harmonies.tetradic": "Tetrádica",
+        "swatch.title": "{hex} — Clic para seleccionar",
+        "swatch.aria": "Seleccionar {hex}, color {index}",
+
+        "palettes.title": "Analizador de color de imagen",
+        "palettes.subtitle": "Muestrea píxeles, cuantiza imágenes o carga paletas .act de Adobe y .gpl de GIMP.",
+        "palettes.samplerTitle": "Muestreador de imagen",
+        "palettes.canvasAria": "Selector de color en imagen. Clic, arrastra o usa las flechas para muestrear.",
+        "palettes.emptyDefault": "Carga una imagen local, tabla .act o paleta .gpl para inspeccionar colores.",
+        "palettes.loadedFile": "Cargado \"{name}\"",
+        "palettes.chooseFile": "Elegir archivo",
+        "palettes.clear": "Limpiar",
+        "palettes.indexedTitle": "Paleta indexada de {count} colores",
+        "palettes.indexedTitleDefault": "Paleta indexada",
+        "palettes.indexedAria": "{count} colores indexados",
+        "palettes.indexedMeta": "{count} colores ({source}). Toca una muestra para seleccionarla.",
+        "palettes.indexedMetaEdited": "{count} colores (editada). Toca una muestra para seleccionarla.",
+        "palettes.indexedMetaDefault": "{count} colores. Toca una muestra para seleccionarla.",
+        "palettes.sourceExtracted": "Extraída de la imagen cargada",
+        "palettes.sourceExact": "Colores indexados exactos extraídos de la imagen",
+        "palettes.sourcePrimary": "Colores principales extraídos de la imagen",
+        "palettes.sourceImported": "Importada desde {name}",
+        "palettes.editMeta": "Modo edición: clic para seleccionar, Shift+clic para rango o arrastra para reordenar.",
+        "palettes.swatchSlotTitle": "{hex} — Ranura {slot}",
+        "palettes.swatchSlotAria": "Color de paleta {slot}: {hex}",
+
+        "actions.edit": "Editar",
+        "actions.export": "Exportar",
+        "export.menuAria": "Elegir formato de exportación",
+        "export.pngSub": "Cuadrícula de muestras",
+        "export.actSub": "Tabla de color de Adobe",
+        "export.gplSub": "Texto de paleta GIMP",
+
+        "editor.statusDefault": "{count} seleccionados (arrastra para reordenar)",
+        "editor.statusMoveArmed": "{count} seleccionados — clic en una muestra para mover aquí",
+        "editor.selectAll": "Seleccionar todo",
+        "editor.clearSel": "Limpiar selección",
+        "editor.replace": "Reemplazar",
+        "editor.shiftDrift": "Desplazar",
+        "editor.move": "Mover",
+        "editor.tone": "Tono",
+        "editor.delete": "Eliminar",
+        "editor.undo": "Deshacer",
+        "editor.redo": "Rehacer",
+        "editor.save": "Guardar cambios",
+        "editor.cancel": "Cancelar",
+        "editor.dialogAria": "Editor de color de paleta",
+        "editor.closeToolAria": "Cerrar herramienta de edición",
+        "editor.toolReplaceSingle": "Reemplazar color seleccionado",
+        "editor.toolToneBatch": "Desplazamiento tonal ({count} colores)",
+        "editor.toolReplaceBatch": "Desplazamiento relativo ({count} colores)",
+        "editor.driftHue": "Deriva de matiz",
+        "editor.driftSat": "Deriva de saturación",
+        "editor.driftLight": "Deriva de tono / luminosidad",
+
+        "ref.title": "Referencia",
+        "ref.subtitle": "Representaciones de color, contrastes y atajos de navegación.",
+        "ref.spacesTitle": "Espacios de color",
+        "ref.spacesHexRgb": "HEX / RGB:",
+        "ref.spacesHexRgbDesc": "Canales sRGB de pantalla (0–255).",
+        "ref.spacesHslHsv": "HSL / HSV:",
+        "ref.spacesHslHsvDesc": "Matiz cilíndrico (0–360°), saturación y luminosidad/valor.",
+        "ref.spacesCmyk": "CMYK:",
+        "ref.spacesCmykDesc": "Conversión sustractiva aproximada; la impresión depende del perfil ICC.",
+        "ref.wcagTitle": "Contraste WCAG",
+        "ref.wcagAANormal": "AA Texto normal:",
+        "ref.wcagAANormalDesc": "Al menos 4.5:1 frente al fondo.",
+        "ref.wcagAALarge": "AA Texto grande / UI:",
+        "ref.wcagAALargeDesc": "Al menos 3.0:1.",
+        "ref.wcagAAA": "AAA Texto normal:",
+        "ref.wcagAAADesc": "Al menos 7.0:1.",
+        "ref.keysTitle": "Controles de teclado",
+        "ref.keysSelector": "Selector de color:",
+        "ref.keysSelectorDesc": "Las flechas ajustan matiz/saturación; Shift + Izq/Der salta 10°.",
+        "ref.keysSampler": "Muestreador:",
+        "ref.keysSamplerDesc": "Las flechas mueven el cursor sobre la imagen.",
+        "ref.keysPopovers": "Menús:",
+        "ref.keysPopoversDesc": "Escape cierra menús, el espectro o el inspector.",
+
+        "inspector.dialogAria": "Conversiones de color y análisis de contraste",
+        "inspector.title": "Inspector",
+        "inspector.subtitle": "CONVERSIONES Y CONTRASTE",
+        "inspector.closeAria": "Cerrar inspector",
+        "inspector.copy": "Copiar",
+        "inspector.copied": "¡Copiado!",
+        "inspector.copyFailed": "Error al copiar",
+        "inspector.cmykNote": "CMYK usa una aproximación matemática RGB. La impresión depende del perfil activo.",
+        "inspector.luminance": "LUMINANCIA",
+        "inspector.vsWhite": "VS BLANCO",
+        "inspector.vsBlack": "VS NEGRO",
+        "inspector.fab": "Datos y contraste",
+        "inspector.fabTitle": "Abrir inspector de conversiones y contraste",
+
+        "footer.tagline": "Exploración cromática, sin límites."
     }
 };
 
@@ -161,11 +303,11 @@ let currentLocale = "en";
 export function readStoredLocale() {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved && Object.hasOwn(locales, saved)) return saved;
+        if (saved && hasOwnKey(locales, saved)) return saved;
     } catch {
         // Ignore privacy/storage errors
     }
-    return "en";
+    return "es";
 }
 
 export function getLocale() {
@@ -173,10 +315,10 @@ export function getLocale() {
 }
 
 export function t(key, vars = {}) {
-    const dict = locales[currentLocale] || locales.en;
-    const template = dict[key] ?? locales.en[key] ?? key;
+    const dict = hasOwnKey(locales, currentLocale) ? locales[currentLocale] : locales.en;
+    const template = hasOwnKey(dict, key) ? dict[key] : (hasOwnKey(locales.en, key) ? locales.en[key] : key);
     return template.replace(/\{(\w+)\}/g, (_, name) =>
-        Object.hasOwn(vars, name) ? String(vars[name]) : `{${name}}`
+        hasOwnKey(vars, name) ? String(vars[name]) : `{${name}}`
     );
 }
 
@@ -195,7 +337,7 @@ export function applyTranslations(root = document) {
 }
 
 export function setLocale(code, { persist = true } = {}) {
-    if (!Object.hasOwn(locales, code)) return false;
+    if (!hasOwnKey(locales, code)) return false;
     currentLocale = code;
     document.documentElement.lang = code;
     if (persist) {
