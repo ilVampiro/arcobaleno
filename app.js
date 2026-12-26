@@ -12,6 +12,64 @@ import {
     getRelativeLuminanceFromRgb,
     getContrastRatio
 } from "./color.js";
+import { t, setLocale, readStoredLocale } from "./i18n.js";
+import { createColorWheel, drawMarker } from "./wheel.js";
+import {
+    inspectNativeImage,
+    quantizeImageTo256,
+    parseActPalette,
+    parseGplPalette,
+    buildPaletteExportCanvas,
+    buildActBytes,
+    buildGplText
+} from "./quantize.js";
+import { createPaletteEditor } from "./palette-editor.js";
+
+// ==========================================
+// STORAGE & UTILITIES
+// ==========================================
+
+function readPref(key, fallback) {
+    try {
+        return localStorage.getItem(`arcobaleno:${key}`) ?? fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function writePref(key, value) {
+    try {
+        localStorage.setItem(`arcobaleno:${key}`, value);
+    } catch {
+        // Ignore quota / privacy-mode errors
+    }
+}
+
+function clamp(value, min, max) {
+    return Math.min(Math.max(value, min), max);
+}
+
+function parseValues(input, count) {
+    const values = input
+        .trim()
+        .replace(/%/g, "")
+        .split(/[\s,;]+/)
+        .filter(Boolean)
+        .map(Number);
+
+    if (values.length !== count || values.some(v => !Number.isFinite(v))) {
+        return null;
+    }
+    return values;
+}
+
+function rgbObjectToHex(rgb) {
+    return rgbToHex(rgb.r, rgb.g, rgb.b);
+}
+
+function setInvalid(input, isInvalid) {
+    input.setAttribute("aria-invalid", isInvalid ? "true" : "false");
+}
 
 // ==========================================
 // DOM REFERENCES
@@ -49,8 +107,6 @@ const elements = {
     basePickerPopover: document.getElementById("basePickerPopover"),
     basePickerCloseBtn: document.getElementById("basePickerCloseBtn"),
 
-    tonalScaleCount: document.getElementById("tonalScaleCount"),
-
     indexedPaletteSection: document.getElementById("indexedPaletteSection"),
     indexedPaletteTitle: document.getElementById("indexedPaletteTitle"),
     indexedPaletteMeta: document.getElementById("indexedPaletteMeta"),
@@ -68,6 +124,8 @@ const elements = {
     editMoveBtn: document.getElementById("editMoveBtn"),
     editToneBtn: document.getElementById("editToneBtn"),
     editDeleteBtn: document.getElementById("editDeleteBtn"),
+    editUndoBtn: document.getElementById("editUndoBtn"),
+    editRedoBtn: document.getElementById("editRedoBtn"),
     savePaletteEditsBtn: document.getElementById("savePaletteEditsBtn"),
     cancelPaletteEditsBtn: document.getElementById("cancelPaletteEditsBtn"),
 
@@ -101,181 +159,73 @@ for (const [name, element] of Object.entries(elements)) {
     }
 }
 
-const DEFAULT_EMPTY_MESSAGE = "Load a local image, .act table, or .gpl palette to inspect colors.";
-
 const navButtons = Array.from(document.querySelectorAll("[data-view]"));
 const viewPanels = Array.from(document.querySelectorAll("[data-view-panel]"));
 const shapeButtons = Array.from(document.querySelectorAll("[data-wheel-shape]"));
 const exportOptionButtons = Array.from(document.querySelectorAll("[data-export-format]"));
 
 // ==========================================
-// COLOR SELECTOR STATE (HiDPI + LUT)
+// STATE & SUB-MODULES
 // ==========================================
-
-const wheel = elements.wheel;
-const ctx = wheel.getContext("2d");
-
-if (!ctx) {
-    throw new Error("Arcobaleno: Could not initialize the color wheel canvas.");
-}
-
-const BASE_WHEEL_SIZE = 320;
-const DPR = Math.min(window.devicePixelRatio || 1, 2);
-const wheelSize = Math.round(BASE_WHEEL_SIZE * DPR);
-
-wheel.width = wheelSize;
-wheel.height = wheelSize;
-
-const wheelCenter = wheelSize / 2;
-const wheelRadius = wheelCenter - 8 * DPR;
-const ringInnerRadius = wheelRadius * 0.78;
-
-const wheelCache = document.createElement("canvas");
-wheelCache.width = wheelSize;
-wheelCache.height = wheelSize;
-const cacheCtx = wheelCache.getContext("2d");
-
-const innerCache = document.createElement("canvas");
-innerCache.width = wheelSize;
-innerCache.height = wheelSize;
-const innerCtx = innerCache.getContext("2d");
-
-const pixelCount = wheelSize * wheelSize;
-const lutSector = new Float32Array(pixelCount);
-const lutSat = new Float32Array(pixelCount);
-const lutAlpha = new Uint8Array(pixelCount);
-
-function buildPolarLut() {
-    const feather = 1.15 * DPR;
-
-    for (let y = 0; y < wheelSize; y++) {
-        const dy = y + 0.5 - wheelCenter;
-        const dy2 = dy * dy;
-
-        for (let x = 0; x < wheelSize; x++) {
-            const dx = x + 0.5 - wheelCenter;
-            const distance = Math.sqrt(dx * dx + dy2);
-            const idx = y * wheelSize + x;
-
-            if (distance > wheelRadius + feather) {
-                lutAlpha[idx] = 0;
-                continue;
-            }
-
-            const aa = clamp(
-                (wheelRadius + feather * 0.5 - distance) / feather,
-                0,
-                1
-            );
-
-            lutAlpha[idx] = Math.round(aa * 255);
-            lutSat[idx] = clamp(distance / wheelRadius, 0, 1);
-
-            const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
-            lutSector[idx] = hue / 60;
-        }
-    }
-}
 
 let currentHex = INITIAL_HEX;
-let currentHSV = {
-    h: 254,
-    s: 60,
-    v: 84
-};
-
-let wheelShape = "wheel"; // "wheel" | "triangle" | "square"
-let cachedBrightness = null;
-let cachedInnerHue = null;
-let wheelDragTarget = null; // null | "wheel" | "ring" | "inner"
+let currentHSV = { h: 254, s: 60, v: 84 };
 let brightnessScrubbing = false;
 let scrubAnchorHue = null;
+let activeView = "studio";
 
-// ==========================================
-// IMAGE PICKER & PALETTE EDITOR STATE
-// ==========================================
+let imageLoaded = false;
+let imageDragging = false;
+let loadedPaletteName = "Arcobaleno Palette";
+let imageCursor = { x: 0.5, y: 0.5 };
+
+const wheelController = createColorWheel({
+    canvas: elements.wheel,
+    baseSize: 320,
+    getHsv: () => currentHSV,
+    isScrubbing: () => brightnessScrubbing,
+    getAnchorHue: () => scrubAnchorHue,
+    onPick(nextHsv) {
+        currentHSV = nextHsv;
+        const nextHex = rgbObjectToHex(hsvToRgb(nextHsv.h, nextHsv.s, nextHsv.v));
+        updateColor(nextHex);
+        paletteEditor.applySingleReplace(nextHex);
+    }
+});
 
 const imageCanvas = elements.imagePickerCanvas;
 const imageCtx = imageCanvas.getContext("2d");
+if (!imageCtx) {
+    throw new Error("Arcobaleno: Could not initialize the image picker canvas.");
+}
 
-imageCanvas.width = wheelSize;
-imageCanvas.height = wheelSize;
+imageCanvas.width = wheelController.size;
+imageCanvas.height = wheelController.size;
 
 const imageCache = document.createElement("canvas");
-imageCache.width = wheelSize;
-imageCache.height = wheelSize;
-const imageCacheCtx = imageCache.getContext("2d");
-
-let activeView = "studio";
-let imageLoaded = false;
-let imageDragging = false;
-let imageDrawRect = { x: 0, y: 0, width: wheelSize, height: wheelSize };
-let imageCursor = { x: 0.5, y: 0.5 };
-let indexedPaletteColors = [];
-let loadedPaletteName = "Arcobaleno Palette";
-
-// Editor state
-let isEditingPalette = false;
-let draftPaletteColors = [];
-let selectedIndices = new Set();
-let lastSelectedIndex = null;
-let moveArmed = false;
-let activeTool = null; // null | "replace-single" | "replace-batch" | "tone-batch"
-let toolSnapshot = null; // Map<index, hex>
-let dragState = null; // { indices, startX, startY, active, dropIndex }
-let suppressNextClick = false;
-
-// ==========================================
-// UTILITIES
-// ==========================================
-
-function clamp(value, min, max) {
-    return Math.min(Math.max(value, min), max);
+imageCache.width = wheelController.size;
+imageCache.height = wheelController.size;
+const imageCacheCtx = imageCache.getContext("2d", { willReadFrequently: true });
+if (!imageCacheCtx) {
+    throw new Error("Arcobaleno: Could not initialize the image cache canvas.");
 }
 
-function normalizeHue(degrees) {
-    return ((degrees % 360) + 360) % 360;
-}
+let imageDrawRect = { x: 0, y: 0, width: wheelController.size, height: wheelController.size };
 
-function parseValues(input, count) {
-    const values = input
-        .trim()
-        .replace(/%/g, "")
-        .split(/[\s,;]+/)
-        .filter(Boolean)
-        .map(Number);
-
-    if (
-        values.length !== count ||
-        values.some(value => !Number.isFinite(value))
-    ) {
-        return null;
+function mountWheelTo(target) {
+    const host = target === "popover" ? elements.wheelHostPopover : elements.wheelHostStudio;
+    if (elements.wheel.parentElement !== host) {
+        host.append(elements.wheel, elements.brightnessControl);
     }
-
-    return values;
+    elements.wheelHostPopover.hidden = target !== "popover";
+    wheelController.scheduleDraw();
 }
 
-function rgbObjectToHex(rgb) {
-    return rgbToHex(rgb.r, rgb.g, rgb.b);
-}
-
-function setInvalid(input, isInvalid) {
-    input.setAttribute("aria-invalid", isInvalid ? "true" : "false");
-}
-
-function drawMarker(targetCtx, x, y) {
-    targetCtx.beginPath();
-    targetCtx.arc(x, y, 9.5 * DPR, 0, Math.PI * 2);
-    targetCtx.strokeStyle = "#FFFFFF";
-    targetCtx.lineWidth = 3.5 * DPR;
-    targetCtx.stroke();
-
-    targetCtx.beginPath();
-    targetCtx.arc(x, y, 5 * DPR, 0, Math.PI * 2);
-    targetCtx.strokeStyle = "#17191f";
-    targetCtx.lineWidth = 2 * DPR;
-    targetCtx.stroke();
-}
+const paletteEditor = createPaletteEditor({
+    elements,
+    onSelectColor: hex => updateColor(hex),
+    onMountWheel: mountWheelTo
+});
 
 // ==========================================
 // IN-APP VIEW SWITCHING
@@ -286,8 +236,8 @@ function setActiveView(viewName, { syncHash = true } = {}) {
     const targetView = validViews.has(viewName) ? viewName : "studio";
     activeView = targetView;
 
-    if (targetView !== "palettes" && isEditingPalette) {
-        exitPaletteEditMode({ discard: true });
+    if (targetView !== "palettes" && paletteEditor.isEditing()) {
+        paletteEditor.exitEditMode({ discard: true });
     }
 
     viewPanels.forEach(panel => {
@@ -312,7 +262,7 @@ function setActiveView(viewName, { syncHash = true } = {}) {
 
     if (targetView === "studio") {
         mountWheelTo("studio");
-        drawWheel();
+        wheelController.scheduleDraw();
     } else if (targetView === "palettes" && imageLoaded) {
         drawImagePicker();
     }
@@ -321,20 +271,16 @@ function setActiveView(viewName, { syncHash = true } = {}) {
 }
 
 navButtons.forEach(button => {
-    button.addEventListener("click", () => {
-        setActiveView(button.dataset.view);
-    });
+    button.addEventListener("click", () => setActiveView(button.dataset.view));
 });
 
 window.addEventListener("hashchange", () => {
     const match = window.location.hash.match(/^#view=(studio|palettes|reference)$/);
-    if (match) {
-        setActiveView(match[1], { syncHash: false });
-    }
+    if (match) setActiveView(match[1], { syncHash: false });
 });
 
 // ==========================================
-// FLOATING POPOVERS (BASE PICKS + INSPECTOR + EXPORT)
+// POPOVERS & ACCESSIBLE MENUS
 // ==========================================
 
 function setBasePickerOpen(isOpen) {
@@ -350,50 +296,55 @@ function setInspectorOpen(isOpen) {
 function setExportPopoverOpen(isOpen) {
     elements.exportFormatPopover.hidden = !isOpen;
     elements.exportPaletteBtn.setAttribute("aria-expanded", String(isOpen));
+    if (isOpen && exportOptionButtons.length > 0) {
+        exportOptionButtons[0].focus();
+    }
 }
 
 elements.basePickerBtn.addEventListener("click", () => {
     setBasePickerOpen(elements.basePickerPopover.hidden);
 });
-
-elements.basePickerCloseBtn.addEventListener("click", () => {
-    setBasePickerOpen(false);
-});
-
+elements.basePickerCloseBtn.addEventListener("click", () => setBasePickerOpen(false));
 elements.inspectorFab.addEventListener("click", () => {
     setInspectorOpen(elements.inspectorPanel.hidden);
 });
-
-elements.inspectorCloseBtn.addEventListener("click", () => {
-    setInspectorOpen(false);
-});
+elements.inspectorCloseBtn.addEventListener("click", () => setInspectorOpen(false));
 
 elements.exportPaletteBtn.addEventListener("click", event => {
     event.stopPropagation();
-    if (indexedPaletteColors.length === 0 || isEditingPalette) return;
+    if (paletteEditor.getColors().length === 0 || paletteEditor.isEditing()) return;
     setExportPopoverOpen(elements.exportFormatPopover.hidden);
+});
+
+elements.exportFormatPopover.addEventListener("keydown", event => {
+    const currentIndex = exportOptionButtons.indexOf(document.activeElement);
+    if (event.key === "ArrowDown") {
+        event.preventDefault();
+        const next = (currentIndex + 1) % exportOptionButtons.length;
+        exportOptionButtons[next].focus();
+    } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        const prev = (currentIndex - 1 + exportOptionButtons.length) % exportOptionButtons.length;
+        exportOptionButtons[prev].focus();
+    }
 });
 
 document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
-    if (activeTool) {
-        closePaletteTool();
+    if (paletteEditor.getActiveTool()) {
+        paletteEditor.closeTool();
         return;
     }
-    if (moveArmed) {
-        moveArmed = false;
-        updateEditToolbarState();
+    if (paletteEditor.isMoveArmed()) {
+        paletteEditor.clearMoveArmed();
         return;
     }
     if (!elements.exportFormatPopover.hidden) {
         setExportPopoverOpen(false);
+        elements.exportPaletteBtn.focus();
     }
-    if (!elements.basePickerPopover.hidden) {
-        setBasePickerOpen(false);
-    }
-    if (!elements.inspectorPanel.hidden) {
-        setInspectorOpen(false);
-    }
+    if (!elements.basePickerPopover.hidden) setBasePickerOpen(false);
+    if (!elements.inspectorPanel.hidden) setInspectorOpen(false);
 });
 
 document.addEventListener("click", event => {
@@ -423,7 +374,7 @@ document.addEventListener("click", event => {
 });
 
 // ==========================================
-// FIXED BASE COLOR PICKS
+// FIXED BASE COLOR PICKS & WHEEL SHAPE
 // ==========================================
 
 document.querySelectorAll("[data-base-hex]").forEach(button => {
@@ -436,499 +387,58 @@ document.querySelectorAll("[data-base-hex]").forEach(button => {
     });
 });
 
-// ==========================================
-// WHEEL SHAPE SWITCHING & HOST RELOCATION
-// ==========================================
-
-function mountWheelTo(target) {
-    const host = target === "popover" ? elements.wheelHostPopover : elements.wheelHostStudio;
-    if (wheel.parentElement !== host) {
-        host.append(wheel, elements.brightnessControl);
-    }
-    elements.wheelHostPopover.hidden = target !== "popover";
-    drawWheel();
-}
-
 function setWheelShape(shape) {
-    wheelShape = shape;
-    cachedInnerHue = null;
+    const valid = shape === "triangle" || shape === "square" ? shape : "wheel";
+    wheelController.setShape(valid);
+    writePref("wheelShape", valid);
 
     shapeButtons.forEach(btn => {
-        const isActive = btn.dataset.wheelShape === shape;
+        const isActive = btn.dataset.wheelShape === valid;
         btn.classList.toggle("active", isActive);
         btn.setAttribute("aria-pressed", String(isActive));
     });
 
-    if (shape === "wheel") {
-        elements.selectorTitle.textContent = "Color wheel";
-    } else if (shape === "triangle") {
-        elements.selectorTitle.textContent = "Color triangle";
-    } else {
-        elements.selectorTitle.textContent = "Color square";
-    }
-
-    drawWheel();
+    if (valid === "wheel") elements.selectorTitle.textContent = t("selector.wheel");
+    else if (valid === "triangle") elements.selectorTitle.textContent = t("selector.triangle");
+    else elements.selectorTitle.textContent = t("selector.square");
 }
 
 shapeButtons.forEach(btn => {
-    btn.addEventListener("click", () => {
-        setWheelShape(btn.dataset.wheelShape);
-    });
+    btn.addEventListener("click", () => setWheelShape(btn.dataset.wheelShape));
 });
 
 // ==========================================
-// COLOR WHEEL & SHAPE RENDERING
-// ==========================================
-
-function buildWheel(brightnessValue) {
-    const image = cacheCtx.createImageData(wheelSize, wheelSize);
-    const pixels = image.data;
-    const value = clamp(brightnessValue, 0, 100) / 100;
-
-    for (let i = 0; i < pixelCount; i++) {
-        const alpha = lutAlpha[i];
-        const base = i * 4;
-
-        if (alpha === 0) {
-            pixels[base + 3] = 0;
-            continue;
-        }
-
-        const saturation = lutSat[i];
-        const h = lutSector[i];
-
-        const c = value * saturation;
-        const xValue = c * (1 - Math.abs((h % 2) - 1));
-        const m = value - c;
-
-        let r, g, b;
-
-        if (h < 1)      [r, g, b] = [c, xValue, 0];
-        else if (h < 2) [r, g, b] = [xValue, c, 0];
-        else if (h < 3) [r, g, b] = [0, c, xValue];
-        else if (h < 4) [r, g, b] = [0, xValue, c];
-        else if (h < 5) [r, g, b] = [xValue, 0, c];
-        else            [r, g, b] = [c, 0, xValue];
-
-        pixels[base] = Math.round((r + m) * 255);
-        pixels[base + 1] = Math.round((g + m) * 255);
-        pixels[base + 2] = Math.round((b + m) * 255);
-        pixels[base + 3] = alpha;
-    }
-
-    cacheCtx.putImageData(image, 0, 0);
-    cachedBrightness = brightnessValue;
-}
-
-function drawHueRing(targetCtx) {
-    targetCtx.save();
-    targetCtx.beginPath();
-    targetCtx.arc(wheelCenter, wheelCenter, wheelRadius, 0, Math.PI * 2);
-    targetCtx.arc(wheelCenter, wheelCenter, ringInnerRadius, 0, Math.PI * 2, true);
-    targetCtx.clip();
-
-    const segments = 360;
-    for (let deg = 0; deg < segments; deg++) {
-        const startAngle = ((deg - 0.6) - 90) * Math.PI / 180;
-        const endAngle = ((deg + 0.6) - 90) * Math.PI / 180;
-        const rgb = hsvToRgb(deg, 100, 100);
-        targetCtx.beginPath();
-        targetCtx.moveTo(wheelCenter, wheelCenter);
-        targetCtx.arc(wheelCenter, wheelCenter, wheelRadius + 1, startAngle, endAngle);
-        targetCtx.closePath();
-        targetCtx.fillStyle = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
-        targetCtx.fill();
-    }
-
-    targetCtx.restore();
-}
-
-function getTriangleVertices(hueDeg) {
-    const baseAngle = (hueDeg - 90) * Math.PI / 180;
-    const r = ringInnerRadius * 0.94;
-    const hueVertex = {
-        x: wheelCenter + Math.cos(baseAngle) * r,
-        y: wheelCenter + Math.sin(baseAngle) * r
-    };
-    const whiteVertex = {
-        x: wheelCenter + Math.cos(baseAngle + (Math.PI * 2) / 3) * r,
-        y: wheelCenter + Math.sin(baseAngle + (Math.PI * 2) / 3) * r
-    };
-    const blackVertex = {
-        x: wheelCenter + Math.cos(baseAngle - (Math.PI * 2) / 3) * r,
-        y: wheelCenter + Math.sin(baseAngle - (Math.PI * 2) / 3) * r
-    };
-    return { hueVertex, whiteVertex, blackVertex };
-}
-
-function getSquareBounds() {
-    const half = ringInnerRadius * 0.68;
-    return {
-        left: wheelCenter - half,
-        top: wheelCenter - half,
-        size: half * 2
-    };
-}
-
-function buildInnerCache(hueDeg, shape) {
-    innerCtx.clearRect(0, 0, wheelSize, wheelSize);
-    drawHueRing(innerCtx);
-
-    if (shape === "triangle") {
-        const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(hueDeg);
-        const pureRgb = hsvToRgb(hueDeg, 100, 100);
-
-        innerCtx.save();
-        innerCtx.beginPath();
-        innerCtx.moveTo(hueVertex.x, hueVertex.y);
-        innerCtx.lineTo(whiteVertex.x, whiteVertex.y);
-        innerCtx.lineTo(blackVertex.x, blackVertex.y);
-        innerCtx.closePath();
-        innerCtx.clip();
-
-        const baseGrad = innerCtx.createLinearGradient(
-            whiteVertex.x,
-            whiteVertex.y,
-            hueVertex.x,
-            hueVertex.y
-        );
-        baseGrad.addColorStop(0, "#FFFFFF");
-        baseGrad.addColorStop(1, `rgb(${pureRgb.r}, ${pureRgb.g}, ${pureRgb.b})`);
-        innerCtx.fillStyle = baseGrad;
-        innerCtx.fillRect(0, 0, wheelSize, wheelSize);
-
-        const midHueWhite = {
-            x: (hueVertex.x + whiteVertex.x) / 2,
-            y: (hueVertex.y + whiteVertex.y) / 2
-        };
-        const blackGrad = innerCtx.createLinearGradient(
-            midHueWhite.x,
-            midHueWhite.y,
-            blackVertex.x,
-            blackVertex.y
-        );
-        blackGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
-        blackGrad.addColorStop(1, "#000000");
-        innerCtx.fillStyle = blackGrad;
-        innerCtx.fillRect(0, 0, wheelSize, wheelSize);
-        innerCtx.restore();
-    } else if (shape === "square") {
-        const { left, top, size } = getSquareBounds();
-        const pureRgb = hsvToRgb(hueDeg, 100, 100);
-
-        innerCtx.save();
-        innerCtx.beginPath();
-        innerCtx.rect(left, top, size, size);
-        innerCtx.clip();
-
-        const satGrad = innerCtx.createLinearGradient(left, top, left + size, top);
-        satGrad.addColorStop(0, "#FFFFFF");
-        satGrad.addColorStop(1, `rgb(${pureRgb.r}, ${pureRgb.g}, ${pureRgb.b})`);
-        innerCtx.fillStyle = satGrad;
-        innerCtx.fillRect(left, top, size, size);
-
-        const valGrad = innerCtx.createLinearGradient(left, top, left, top + size);
-        valGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
-        valGrad.addColorStop(1, "#000000");
-        innerCtx.fillStyle = valGrad;
-        innerCtx.fillRect(left, top, size, size);
-        innerCtx.restore();
-    }
-
-    cachedInnerHue = hueDeg;
-}
-
-function getEffectiveShapeHue() {
-    if (brightnessScrubbing && scrubAnchorHue !== null) {
-        return scrubAnchorHue;
-    }
-    return currentHSV.h;
-}
-
-function drawWheel() {
-    ctx.clearRect(0, 0, wheelSize, wheelSize);
-
-    if (wheelShape === "wheel") {
-        const targetBrightness = brightnessScrubbing
-            ? Math.round(currentHSV.v / 2) * 2
-            : currentHSV.v;
-
-        if (cachedBrightness !== targetBrightness) {
-            buildWheel(targetBrightness);
-        }
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(wheelCenter, wheelCenter, wheelRadius + 0.5 * DPR, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.drawImage(wheelCache, 0, 0);
-        ctx.restore();
-
-        const angle = (currentHSV.h - 90) * Math.PI / 180;
-        const distance = (currentHSV.s / 100) * wheelRadius;
-        const x = wheelCenter + Math.cos(angle) * distance;
-        const y = wheelCenter + Math.sin(angle) * distance;
-        drawMarker(ctx, x, y);
-    } else {
-        const shapeHue = getEffectiveShapeHue();
-        const roundedHue = Math.round(normalizeHue(shapeHue));
-        if (cachedInnerHue !== roundedHue) {
-            buildInnerCache(roundedHue, wheelShape);
-        }
-        ctx.drawImage(innerCache, 0, 0);
-
-        const ringMid = (wheelRadius + ringInnerRadius) / 2;
-        const hueRad = (shapeHue - 90) * Math.PI / 180;
-        const hx = wheelCenter + Math.cos(hueRad) * ringMid;
-        const hy = wheelCenter + Math.sin(hueRad) * ringMid;
-        drawMarker(ctx, hx, hy);
-
-        if (wheelShape === "triangle") {
-            const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(shapeHue);
-            const s = currentHSV.s / 100;
-            const v = currentHSV.v / 100;
-            const wHue = v * s;
-            const wWhite = v * (1 - s);
-            const wBlack = 1 - v;
-            const sx = wHue * hueVertex.x + wWhite * whiteVertex.x + wBlack * blackVertex.x;
-            const sy = wHue * hueVertex.y + wWhite * whiteVertex.y + wBlack * blackVertex.y;
-            drawMarker(ctx, sx, sy);
-        } else {
-            const { left, top, size } = getSquareBounds();
-            const sx = left + (currentHSV.s / 100) * size;
-            const sy = top + (1 - currentHSV.v / 100) * size;
-            drawMarker(ctx, sx, sy);
-        }
-    }
-
-    updateWheelAria();
-}
-
-function updateWheelAria() {
-    const h = Math.round(normalizeHue(currentHSV.h));
-    const s = Math.round(currentHSV.s);
-    const v = Math.round(currentHSV.v);
-
-    wheel.setAttribute("aria-valuenow", String(h));
-    wheel.setAttribute(
-        "aria-valuetext",
-        `${h} degrees hue, ${s}% saturation, ${v}% value`
-    );
-}
-
-// ==========================================
-// COLOR WHEEL & SHAPE INTERACTION
-// ==========================================
-
-function pointInTriangle(px, py, a, b, c) {
-    const area = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
-    const wA = ((b.y - c.y) * (px - c.x) + (c.x - b.x) * (py - c.y)) / area;
-    const wB = ((c.y - a.y) * (px - c.x) + (a.x - c.x) * (py - c.y)) / area;
-    const wC = 1 - wA - wB;
-    return { wA, wB, wC, inside: wA >= -0.02 && wB >= -0.02 && wC >= -0.02 };
-}
-
-function selectWheelPosition(event, isInitialPress = false) {
-    const rect = wheel.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-
-    const x = (event.clientX - rect.left) * (wheelSize / rect.width);
-    const y = (event.clientY - rect.top) * (wheelSize / rect.height);
-
-    const dx = x - wheelCenter;
-    const dy = y - wheelCenter;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    if (wheelShape === "wheel") {
-        const clampedDist = clamp(distance, 0, wheelRadius);
-        currentHSV.s = clamp((clampedDist / wheelRadius) * 100, 0, 100);
-        currentHSV.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
-    } else {
-        if (isInitialPress) {
-            if (distance >= ringInnerRadius) {
-                wheelDragTarget = "ring";
-            } else {
-                wheelDragTarget = "inner";
-            }
-        }
-
-        if (wheelDragTarget === "ring") {
-            currentHSV.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
-        } else if (wheelShape === "triangle") {
-            const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(currentHSV.h);
-            let { wA, wB, wC } = pointInTriangle(x, y, hueVertex, whiteVertex, blackVertex);
-            wA = Math.max(0, wA);
-            wB = Math.max(0, wB);
-            wC = Math.max(0, wC);
-            const sum = wA + wB + wC || 1;
-            wA /= sum;
-            wB /= sum;
-            wC /= sum;
-
-            const v = clamp(wA + wB, 0, 1);
-            const s = v <= 0.0001 ? currentHSV.s : clamp((wA / v) * 100, 0, 100);
-            currentHSV.v = v * 100;
-            currentHSV.s = s;
-        } else {
-            const { left, top, size } = getSquareBounds();
-            currentHSV.s = clamp(((x - left) / size) * 100, 0, 100);
-            currentHSV.v = clamp((1 - (y - top) / size) * 100, 0, 100);
-        }
-    }
-
-    const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
-    const nextHex = rgbObjectToHex(rgb);
-    updateColor(nextHex);
-
-    if (activeTool === "replace-single" && selectedIndices.size === 1) {
-        const targetIdx = Array.from(selectedIndices)[0];
-        draftPaletteColors[targetIdx] = nextHex;
-        renderIndexedPaletteGrid();
-    }
-}
-
-wheel.addEventListener("pointerdown", event => {
-    wheelDragTarget = "wheel";
-    wheel.setPointerCapture(event.pointerId);
-    selectWheelPosition(event, true);
-});
-
-wheel.addEventListener("pointermove", event => {
-    if (wheelDragTarget) {
-        selectWheelPosition(event, false);
-    }
-});
-
-const stopWheelDrag = () => {
-    if (!wheelDragTarget) return;
-    wheelDragTarget = null;
-    drawWheel();
-};
-
-wheel.addEventListener("pointerup", stopWheelDrag);
-wheel.addEventListener("pointercancel", stopWheelDrag);
-
-wheel.addEventListener("keydown", event => {
-    const hueStep = event.shiftKey ? 10 : 1;
-    const saturationStep = 1;
-
-    if (event.key === "ArrowRight") {
-        currentHSV.h = normalizeHue(currentHSV.h + hueStep);
-    } else if (event.key === "ArrowLeft") {
-        currentHSV.h = normalizeHue(currentHSV.h - hueStep);
-    } else if (event.key === "ArrowUp") {
-        currentHSV.s = clamp(currentHSV.s + saturationStep, 0, 100);
-    } else if (event.key === "ArrowDown") {
-        currentHSV.s = clamp(currentHSV.s - saturationStep, 0, 100);
-    } else {
-        return;
-    }
-
-    event.preventDefault();
-
-    const rgb = hsvToRgb(currentHSV.h, currentHSV.s, currentHSV.v);
-    const nextHex = rgbObjectToHex(rgb);
-    updateColor(nextHex);
-
-    if (activeTool === "replace-single" && selectedIndices.size === 1) {
-        const targetIdx = Array.from(selectedIndices)[0];
-        draftPaletteColors[targetIdx] = nextHex;
-        renderIndexedPaletteGrid();
-    }
-});
-
-// ==========================================
-// IMAGE PICKER, PALETTE IMPORT (.ACT/.GPL) & SAMPLING
+// IMAGE PICKER & FILE IMPORT (CLICK + DRAG/DROP)
 // ==========================================
 
 function drawImagePicker() {
-    if (!imageLoaded || !imageCtx) return;
+    if (!imageLoaded) return;
 
-    imageCtx.clearRect(0, 0, wheelSize, wheelSize);
+    imageCtx.clearRect(0, 0, wheelController.size, wheelController.size);
     imageCtx.drawImage(imageCache, 0, 0);
 
     const x = imageDrawRect.x + imageCursor.x * (imageDrawRect.width - 1);
     const y = imageDrawRect.y + imageCursor.y * (imageDrawRect.height - 1);
-
-    drawMarker(imageCtx, x, y);
+    drawMarker(imageCtx, x, y, wheelController.dpr);
 }
 
 function sampleImageCursor() {
-    if (!imageLoaded || !imageCacheCtx) return;
+    if (!imageLoaded) return;
 
-    const px = Math.round(
-        clamp(
-            imageDrawRect.x + imageCursor.x * (imageDrawRect.width - 1),
-            imageDrawRect.x,
-            imageDrawRect.x + imageDrawRect.width - 1
-        )
-    );
-    const py = Math.round(
-        clamp(
-            imageDrawRect.y + imageCursor.y * (imageDrawRect.height - 1),
-            imageDrawRect.y,
-            imageDrawRect.y + imageDrawRect.height - 1
-        )
-    );
+    const px = Math.round(clamp(
+        imageDrawRect.x + imageCursor.x * (imageDrawRect.width - 1),
+        imageDrawRect.x,
+        imageDrawRect.x + imageDrawRect.width - 1
+    ));
+    const py = Math.round(clamp(
+        imageDrawRect.y + imageCursor.y * (imageDrawRect.height - 1),
+        imageDrawRect.y,
+        imageDrawRect.y + imageDrawRect.height - 1
+    ));
 
     const pixel = imageCacheCtx.getImageData(px, py, 1, 1).data;
     drawImagePicker();
     updateColor(rgbToHex(pixel[0], pixel[1], pixel[2]));
-}
-
-function parseActPalette(arrayBuffer) {
-    const bytes = new Uint8Array(arrayBuffer);
-    if (bytes.length < 3) return [];
-
-    let colorCount = Math.min(256, Math.floor(bytes.length / 3));
-    if (bytes.length === 772) {
-        const declaredCount = (bytes[768] << 8) | bytes[769];
-        if (declaredCount > 0 && declaredCount <= 256) {
-            colorCount = declaredCount;
-        }
-    }
-
-    const colors = [];
-    for (let i = 0; i < colorCount; i++) {
-        const offset = i * 3;
-        colors.push(rgbToHex(bytes[offset], bytes[offset + 1], bytes[offset + 2]));
-    }
-    return colors;
-}
-
-function parseGplPalette(text, fallbackName) {
-    const lines = text.replace(/\r\n?/g, "\n").split("\n");
-    let paletteName = fallbackName;
-    const colors = [];
-
-    for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line || line.startsWith("#") || line === "GIMP Palette") continue;
-
-        if (/^Name:\s*/i.test(line)) {
-            const parsedName = line.replace(/^Name:\s*/i, "").trim();
-            if (parsedName) paletteName = parsedName;
-            continue;
-        }
-
-        if (/^Columns:\s*/i.test(line)) continue;
-
-        const parts = line.split(/\s+/);
-        if (parts.length < 3) continue;
-
-        const r = Number(parts[0]);
-        const g = Number(parts[1]);
-        const b = Number(parts[2]);
-
-        if (
-            Number.isInteger(r) && Number.isInteger(g) && Number.isInteger(b) &&
-            r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255
-        ) {
-            colors.push(rgbToHex(r, g, b));
-        }
-    }
-
-    return { name: paletteName, colors };
 }
 
 async function loadPaletteFile(file) {
@@ -939,11 +449,9 @@ async function loadPaletteFile(file) {
     let name = baseName;
 
     if (ext === "act") {
-        const buffer = await file.arrayBuffer();
-        colors = parseActPalette(buffer);
+        colors = parseActPalette(await file.arrayBuffer());
     } else if (ext === "gpl") {
-        const text = await file.text();
-        const parsed = parseGplPalette(text, baseName);
+        const parsed = parseGplPalette(await file.text(), baseName);
         colors = parsed.colors;
         name = parsed.name;
     }
@@ -953,30 +461,30 @@ async function loadPaletteFile(file) {
         return;
     }
 
-    if (isEditingPalette) {
-        exitPaletteEditMode({ discard: true });
+    if (paletteEditor.isEditing()) {
+        paletteEditor.exitEditMode({ discard: true });
     }
 
     imageLoaded = false;
-    imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
-    imageCtx.clearRect(0, 0, wheelSize, wheelSize);
+    imageCacheCtx.clearRect(0, 0, wheelController.size, wheelController.size);
+    imageCtx.clearRect(0, 0, wheelController.size, wheelController.size);
     imageCanvas.hidden = true;
-    elements.imageEmptyMessage.textContent = `Loaded "${file.name}"`;
+    elements.imageEmptyMessage.textContent = t("palettes.loadedFile", { name: file.name });
     elements.imageEmptyState.hidden = false;
     elements.clearImageBtn.hidden = false;
 
     loadedPaletteName = name;
     updateColor(colors[0]);
-    renderIndexedPalette(colors, {
-        sourceLabel: `Imported from ${file.name}`
+    paletteEditor.renderPalette(colors, {
+        sourceLabel: t("palettes.sourceImported", { name: file.name })
     });
 }
 
 function loadLocalImage(file) {
-    if (!file || !imageCacheCtx) return;
+    if (!file) return;
 
-    if (isEditingPalette) {
-        exitPaletteEditMode({ discard: true });
+    if (paletteEditor.isEditing()) {
+        paletteEditor.exitEditMode({ discard: true });
     }
 
     const objectUrl = URL.createObjectURL(file);
@@ -986,15 +494,16 @@ function loadLocalImage(file) {
         URL.revokeObjectURL(objectUrl);
 
         const inspection = inspectNativeImage(img, 256);
+        const canvasSize = wheelController.size;
 
-        imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
+        imageCacheCtx.clearRect(0, 0, canvasSize, canvasSize);
         imageCacheCtx.imageSmoothingEnabled = !inspection.isIndexed;
 
-        const scale = Math.min(wheelSize / img.width, wheelSize / img.height);
+        const scale = Math.min(canvasSize / img.width, canvasSize / img.height);
         const drawW = Math.max(1, Math.round(img.width * scale));
         const drawH = Math.max(1, Math.round(img.height * scale));
-        const drawX = Math.round((wheelSize - drawW) / 2);
-        const drawY = Math.round((wheelSize - drawH) / 2);
+        const drawX = Math.round((canvasSize - drawW) / 2);
+        const drawY = Math.round((canvasSize - drawH) / 2);
 
         imageCacheCtx.drawImage(img, drawX, drawY, drawW, drawH);
 
@@ -1003,7 +512,7 @@ function loadLocalImage(file) {
         imageLoaded = true;
         loadedPaletteName = file.name.replace(/\.[^.]+$/, "") || "Arcobaleno Palette";
 
-        elements.imageEmptyMessage.textContent = DEFAULT_EMPTY_MESSAGE;
+        elements.imageEmptyMessage.textContent = t("palettes.emptyDefault");
         elements.imageEmptyState.hidden = true;
         imageCanvas.hidden = false;
         elements.clearImageBtn.hidden = false;
@@ -1011,10 +520,8 @@ function loadLocalImage(file) {
         sampleImageCursor();
 
         const indexedColors = quantizeImageTo256(imageCacheCtx, imageDrawRect, 256, inspection);
-        renderIndexedPalette(indexedColors, {
-            sourceLabel: inspection.isIndexed
-                ? "Exact indexed colors extracted from the image"
-                : "Primary colors extracted from the image"
+        paletteEditor.renderPalette(indexedColors, {
+            sourceLabel: inspection.isIndexed ? t("palettes.sourceExact") : t("palettes.sourcePrimary")
         });
     };
 
@@ -1029,30 +536,27 @@ function loadLocalImage(file) {
 function handleSelectedFile(file) {
     if (!file) return;
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
-    if (ext === "act" || ext === "gpl") {
-        loadPaletteFile(file);
-    } else {
-        loadLocalImage(file);
-    }
+    if (ext === "act" || ext === "gpl") loadPaletteFile(file);
+    else loadLocalImage(file);
 }
 
 function clearLoadedImage() {
-    if (isEditingPalette) {
-        exitPaletteEditMode({ discard: true });
+    if (paletteEditor.isEditing()) {
+        paletteEditor.exitEditMode({ discard: true });
     }
 
     imageLoaded = false;
-    imageCacheCtx.clearRect(0, 0, wheelSize, wheelSize);
-    imageCtx.clearRect(0, 0, wheelSize, wheelSize);
+    imageCacheCtx.clearRect(0, 0, wheelController.size, wheelController.size);
+    imageCtx.clearRect(0, 0, wheelController.size, wheelController.size);
 
     setExportPopoverOpen(false);
     elements.imageUploadInput.value = "";
     imageCanvas.hidden = true;
-    elements.imageEmptyMessage.textContent = DEFAULT_EMPTY_MESSAGE;
+    elements.imageEmptyMessage.textContent = t("palettes.emptyDefault");
     elements.imageEmptyState.hidden = false;
     elements.clearImageBtn.hidden = true;
 
-    renderIndexedPalette([]);
+    paletteEditor.renderPalette([]);
 }
 
 function selectImagePosition(event) {
@@ -1061,8 +565,8 @@ function selectImagePosition(event) {
     const rect = imageCanvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
-    const x = (event.clientX - rect.left) * (wheelSize / rect.width);
-    const y = (event.clientY - rect.top) * (wheelSize / rect.height);
+    const x = (event.clientX - rect.left) * (wheelController.size / rect.width);
+    const y = (event.clientY - rect.top) * (wheelController.size / rect.height);
 
     imageCursor.x = clamp((x - imageDrawRect.x) / Math.max(1, imageDrawRect.width - 1), 0, 1);
     imageCursor.y = clamp((y - imageDrawRect.y) / Math.max(1, imageDrawRect.height - 1), 0, 1);
@@ -1070,18 +574,31 @@ function selectImagePosition(event) {
     sampleImageCursor();
 }
 
-elements.chooseImageBtn.addEventListener("click", () => {
-    elements.imageUploadInput.click();
-});
-
+elements.chooseImageBtn.addEventListener("click", () => elements.imageUploadInput.click());
 elements.imageUploadInput.addEventListener("change", event => {
     const file = event.target.files?.[0];
-    if (file) {
-        handleSelectedFile(file);
+    if (file) handleSelectedFile(file);
+});
+elements.clearImageBtn.addEventListener("click", clearLoadedImage);
+
+// Drag-and-drop file loading
+elements.imagePickerPanel.addEventListener("dragover", event => {
+    event.preventDefault();
+    elements.imagePickerPanel.classList.add("is-dragover");
+});
+
+elements.imagePickerPanel.addEventListener("dragleave", event => {
+    if (!elements.imagePickerPanel.contains(event.relatedTarget)) {
+        elements.imagePickerPanel.classList.remove("is-dragover");
     }
 });
 
-elements.clearImageBtn.addEventListener("click", clearLoadedImage);
+elements.imagePickerPanel.addEventListener("drop", event => {
+    event.preventDefault();
+    elements.imagePickerPanel.classList.remove("is-dragover");
+    const file = event.dataTransfer?.files?.[0];
+    if (file) handleSelectedFile(file);
+});
 
 imageCanvas.addEventListener("pointerdown", event => {
     if (!imageLoaded) return;
@@ -1089,711 +606,35 @@ imageCanvas.addEventListener("pointerdown", event => {
     imageCanvas.setPointerCapture(event.pointerId);
     selectImagePosition(event);
 });
-
 imageCanvas.addEventListener("pointermove", event => {
-    if (imageDragging) {
-        selectImagePosition(event);
-    }
+    if (imageDragging) selectImagePosition(event);
 });
-
 const stopImageDrag = () => {
     imageDragging = false;
 };
-
 imageCanvas.addEventListener("pointerup", stopImageDrag);
 imageCanvas.addEventListener("pointercancel", stopImageDrag);
 
 imageCanvas.addEventListener("keydown", event => {
     if (!imageLoaded) return;
 
-    const stepPx = (event.shiftKey ? 10 : 1) * DPR;
+    const stepPx = (event.shiftKey ? 10 : 1) * wheelController.dpr;
     const dx = stepPx / Math.max(1, imageDrawRect.width - 1);
     const dy = stepPx / Math.max(1, imageDrawRect.height - 1);
 
-    if (event.key === "ArrowRight") {
-        imageCursor.x = clamp(imageCursor.x + dx, 0, 1);
-    } else if (event.key === "ArrowLeft") {
-        imageCursor.x = clamp(imageCursor.x - dx, 0, 1);
-    } else if (event.key === "ArrowUp") {
-        imageCursor.y = clamp(imageCursor.y - dy, 0, 1);
-    } else if (event.key === "ArrowDown") {
-        imageCursor.y = clamp(imageCursor.y + dy, 0, 1);
-    } else {
-        return;
-    }
+    if (event.key === "ArrowRight") imageCursor.x = clamp(imageCursor.x + dx, 0, 1);
+    else if (event.key === "ArrowLeft") imageCursor.x = clamp(imageCursor.x - dx, 0, 1);
+    else if (event.key === "ArrowUp") imageCursor.y = clamp(imageCursor.y - dy, 0, 1);
+    else if (event.key === "ArrowDown") imageCursor.y = clamp(imageCursor.y + dy, 0, 1);
+    else return;
 
     event.preventDefault();
     sampleImageCursor();
 });
 
 // ==========================================
-// INDEXED PALETTE, QUANTIZATION, EDITING & EXPORT
+// EXPORT
 // ==========================================
-
-function inspectNativeImage(img, maxColors = 256) {
-    const w = img.naturalWidth || img.width;
-    const h = img.naturalHeight || img.height;
-    const pixelTotal = w * h;
-
-    if (!w || !h || pixelTotal > 4_000_000) {
-        return { isIndexed: false, exactColors: null };
-    }
-
-    const tempCanvas = document.createElement("canvas");
-    tempCanvas.width = w;
-    tempCanvas.height = h;
-    const tempCtx = tempCanvas.getContext("2d", { willReadFrequently: true });
-    if (!tempCtx) return { isIndexed: false, exactColors: null };
-
-    tempCtx.drawImage(img, 0, 0);
-    const data = tempCtx.getImageData(0, 0, w, h).data;
-
-    const counts = new Map();
-    let semiAlphaCount = 0;
-    let opaqueCount = 0;
-
-    for (let i = 0; i < data.length; i += 4) {
-        const a = data[i + 3];
-        if (a === 0) continue;
-        if (a < 255) semiAlphaCount++;
-        if (a < 128) continue;
-
-        opaqueCount++;
-        const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
-        counts.set(key, (counts.get(key) || 0) + 1);
-
-        if (counts.size > maxColors) {
-            return { isIndexed: false, exactColors: null };
-        }
-    }
-
-    if (opaqueCount === 0) {
-        return { isIndexed: true, exactColors: [] };
-    }
-
-    const fringeRatio = semiAlphaCount / Math.max(1, opaqueCount + semiAlphaCount);
-    if (fringeRatio > 0.08) {
-        return { isIndexed: false, exactColors: null };
-    }
-
-    const exactColors = Array.from(counts.entries())
-        .sort((a, b) => b[1] - a[1])
-        .map(([key]) => rgbToHex((key >> 16) & 255, (key >> 8) & 255, key & 255));
-
-    return { isIndexed: true, exactColors };
-}
-
-function colorDistSq(a, b) {
-    const dr = a[0] - b[0];
-    const dg = a[1] - b[1];
-    const db = a[2] - b[2];
-    return dr * dr + dg * dg + db * db;
-}
-
-function quantizeImageTo256(
-    sourceCtx,
-    rect,
-    maxColors = 256,
-    { isIndexed = false, exactColors = null } = {}
-) {
-    if (isIndexed && Array.isArray(exactColors)) {
-        return exactColors.slice(0, maxColors);
-    }
-
-    const { x, y, width, height } = rect;
-    const data = sourceCtx.getImageData(x, y, width, height).data;
-
-    const totalPixels = width * height;
-    const stride = Math.max(1, Math.floor(Math.sqrt(totalPixels / 16000)));
-
-    const samples = [];
-    for (let py = 0; py < height; py += stride) {
-        for (let px = 0; px < width; px += stride) {
-            const idx = (py * width + px) * 4;
-            if (data[idx + 3] < 128) continue;
-            samples.push([data[idx], data[idx + 1], data[idx + 2]]);
-        }
-    }
-
-    if (samples.length === 0) return [];
-
-    const boxes = [samples];
-    const MIN_SPLIT_RANGE = 18;
-
-    while (boxes.length < maxColors) {
-        let splitIndex = -1;
-        let maxScore = -1;
-        let splitChannel = 0;
-
-        for (let i = 0; i < boxes.length; i++) {
-            const box = boxes[i];
-            if (box.length < 2) continue;
-
-            let rMin = 255, rMax = 0;
-            let gMin = 255, gMax = 0;
-            let bMin = 255, bMax = 0;
-
-            for (let j = 0; j < box.length; j++) {
-                const p = box[j];
-                if (p[0] < rMin) rMin = p[0];
-                if (p[0] > rMax) rMax = p[0];
-                if (p[1] < gMin) gMin = p[1];
-                if (p[1] > gMax) gMax = p[1];
-                if (p[2] < bMin) bMin = p[2];
-                if (p[2] > bMax) bMax = p[2];
-            }
-
-            const rRange = rMax - rMin;
-            const gRange = gMax - gMin;
-            const bRange = bMax - bMin;
-            const range = Math.max(rRange, gRange, bRange);
-            if (range < MIN_SPLIT_RANGE) continue;
-
-            const score = range * Math.sqrt(box.length);
-            if (score > maxScore) {
-                maxScore = score;
-                splitIndex = i;
-                splitChannel = range === rRange ? 0 : (range === gRange ? 1 : 2);
-            }
-        }
-
-        if (splitIndex === -1) break;
-
-        const target = boxes.splice(splitIndex, 1)[0];
-        target.sort((a, b) => a[splitChannel] - b[splitChannel]);
-
-        const mid = target.length >> 1;
-        boxes.push(target.slice(0, mid));
-        boxes.push(target.slice(mid));
-    }
-
-    const minCount = Math.max(1, Math.floor(samples.length * 0.0025));
-    const MERGE_DIST_SQ = 18 * 18;
-
-    const clusters = boxes
-        .map(box => {
-            let rSum = 0, gSum = 0, bSum = 0;
-            for (const p of box) {
-                rSum += p[0];
-                gSum += p[1];
-                bSum += p[2];
-            }
-            const n = box.length;
-            return { rgb: [rSum / n, gSum / n, bSum / n], count: n };
-        })
-        .filter(c => c.count >= minCount)
-        .sort((a, b) => b.count - a.count);
-
-    const merged = [];
-    for (const cluster of clusters) {
-        const existing = merged.find(m => colorDistSq(m.rgb, cluster.rgb) <= MERGE_DIST_SQ);
-        if (existing) {
-            const total = existing.count + cluster.count;
-            existing.rgb = [
-                (existing.rgb[0] * existing.count + cluster.rgb[0] * cluster.count) / total,
-                (existing.rgb[1] * existing.count + cluster.rgb[1] * cluster.count) / total,
-                (existing.rgb[2] * existing.count + cluster.rgb[2] * cluster.count) / total
-            ];
-            existing.count = total;
-        } else {
-            merged.push({ rgb: [...cluster.rgb], count: cluster.count });
-        }
-    }
-
-    const seen = new Set();
-    const palette = [];
-
-    for (const c of merged) {
-        const r = Math.round(c.rgb[0]);
-        const g = Math.round(c.rgb[1]);
-        const b = Math.round(c.rgb[2]);
-        const hex = rgbToHex(r, g, b);
-
-        if (!seen.has(hex)) {
-            seen.add(hex);
-            const hsl = rgbToHsl(r, g, b);
-            palette.push({ hex, h: hsl.h, s: hsl.s, l: hsl.l });
-        }
-
-        if (palette.length >= maxColors) break;
-    }
-
-    palette.sort((a, b) => {
-        if (Math.abs(a.h - b.h) > 12) return a.h - b.h;
-        return a.l - b.l;
-    });
-
-    return palette.map(entry => entry.hex);
-}
-
-function getActivePaletteColors() {
-    return isEditingPalette ? draftPaletteColors : indexedPaletteColors;
-}
-
-function updateEditToolbarState() {
-    const count = selectedIndices.size;
-    const hasSelection = count > 0;
-
-    if (moveArmed) {
-        elements.paletteEditStatus.textContent = `${count} selected — click a swatch to move here`;
-    } else if (isEditingPalette) {
-        elements.paletteEditStatus.textContent = `${count} selected (drag to reorder)`;
-    }
-
-    elements.editReplaceBtn.disabled = !hasSelection;
-    elements.editReplaceBtn.textContent = count > 1 ? "Shift drift" : "Replace";
-    elements.editMoveBtn.disabled = !hasSelection;
-    elements.editMoveBtn.classList.toggle("active", moveArmed);
-    elements.editToneBtn.disabled = !hasSelection;
-    elements.editDeleteBtn.disabled = !hasSelection || draftPaletteColors.length <= 1;
-}
-
-function enterPaletteEditMode() {
-    if (indexedPaletteColors.length === 0) return;
-
-    setExportPopoverOpen(false);
-    isEditingPalette = true;
-    draftPaletteColors = [...indexedPaletteColors];
-    selectedIndices = new Set();
-    lastSelectedIndex = null;
-    moveArmed = false;
-    activeTool = null;
-    toolSnapshot = null;
-
-    elements.paletteEditBtn.hidden = true;
-    elements.exportMenuWrapper.hidden = true;
-    elements.paletteEditBar.hidden = false;
-    elements.paletteToolPopover.hidden = true;
-    elements.indexedPaletteMeta.textContent =
-        "Edit mode: click to select, Shift+click for range, or drag selected swatches to reorder.";
-
-    updateEditToolbarState();
-    renderIndexedPaletteGrid();
-}
-
-function exitPaletteEditMode({ discard = true } = {}) {
-    closePaletteTool({ restoreDraft: discard });
-
-    if (!discard) {
-        indexedPaletteColors = [...draftPaletteColors];
-        elements.indexedPaletteTitle.textContent = `Indexed ${indexedPaletteColors.length}-color palette`;
-        elements.indexedPaletteGrid.setAttribute("aria-label", `${indexedPaletteColors.length} indexed colors`);
-        elements.indexedPaletteMeta.textContent =
-            `${indexedPaletteColors.length} colors (edited). Tap any swatch to select it.`;
-        if (indexedPaletteColors.length > 0) {
-            updateColor(indexedPaletteColors[0]);
-        }
-    } else if (indexedPaletteColors.length > 0) {
-        elements.indexedPaletteMeta.textContent =
-            `${indexedPaletteColors.length} colors. Tap any swatch to select it.`;
-    }
-
-    isEditingPalette = false;
-    draftPaletteColors = [];
-    selectedIndices.clear();
-    lastSelectedIndex = null;
-    moveArmed = false;
-    dragState = null;
-
-    elements.paletteEditBar.hidden = true;
-    elements.paletteEditBtn.hidden = false;
-    elements.exportMenuWrapper.hidden = false;
-
-    renderIndexedPaletteGrid();
-}
-
-function captureToolSnapshot() {
-    toolSnapshot = new Map();
-    selectedIndices.forEach(idx => {
-        if (idx >= 0 && idx < draftPaletteColors.length) {
-            toolSnapshot.set(idx, draftPaletteColors[idx]);
-        }
-    });
-}
-
-function applyDriftsToSnapshot() {
-    if (!toolSnapshot) return;
-
-    const hueDelta = Number(elements.driftHueSlider.value) || 0;
-    const satDelta = Number(elements.driftSatSlider.value) || 0;
-    const lightDelta = Number(elements.driftLightSlider.value) || 0;
-
-    elements.driftHueValue.textContent = `${hueDelta > 0 ? "+" : ""}${hueDelta}°`;
-    elements.driftSatValue.textContent = `${satDelta > 0 ? "+" : ""}${satDelta}%`;
-    elements.driftLightValue.textContent = `${lightDelta > 0 ? "+" : ""}${lightDelta}%`;
-
-    toolSnapshot.forEach((origHex, idx) => {
-        const rgb = hexToRgb(origHex);
-        if (!rgb) return;
-        const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-        const nextH = normalizeHue(hsl.h + hueDelta);
-        const nextS = clamp(hsl.s + satDelta, 0, 100);
-        const nextL = clamp(hsl.l + lightDelta, 0, 100);
-        draftPaletteColors[idx] = rgbObjectToHex(hslToRgb(nextH, nextS, nextL));
-    });
-
-    renderIndexedPaletteGrid();
-}
-
-function openPaletteTool(mode) {
-    if (selectedIndices.size === 0) return;
-
-    moveArmed = false;
-    updateEditToolbarState();
-
-    if (mode === "replace" && selectedIndices.size === 1) {
-        activeTool = "replace-single";
-        elements.driftControls.hidden = true;
-        elements.paletteToolTitle.textContent = "Replace selected color";
-        const idx = Array.from(selectedIndices)[0];
-        updateColor(draftPaletteColors[idx]);
-        elements.paletteToolPopover.hidden = false;
-        mountWheelTo("popover");
-        return;
-    }
-
-    activeTool = mode === "tone" ? "tone-batch" : "replace-batch";
-    captureToolSnapshot();
-    mountWheelTo("studio");
-
-    elements.driftHueSlider.value = "0";
-    elements.driftSatSlider.value = "0";
-    elements.driftLightSlider.value = "0";
-    elements.driftHueValue.textContent = "0°";
-    elements.driftSatValue.textContent = "0%";
-    elements.driftLightValue.textContent = "0%";
-
-    if (activeTool === "tone-batch") {
-        elements.paletteToolTitle.textContent = `Tone drift (${selectedIndices.size} colors)`;
-        elements.driftHueSlider.closest(".drift-row").hidden = true;
-        elements.driftSatSlider.closest(".drift-row").hidden = true;
-    } else {
-        elements.paletteToolTitle.textContent = `Relative color drift (${selectedIndices.size} colors)`;
-        elements.driftHueSlider.closest(".drift-row").hidden = false;
-        elements.driftSatSlider.closest(".drift-row").hidden = false;
-    }
-
-    elements.driftControls.hidden = false;
-    elements.paletteToolPopover.hidden = false;
-}
-
-function closePaletteTool({ restoreDraft = false } = {}) {
-    if (restoreDraft && toolSnapshot) {
-        toolSnapshot.forEach((origHex, idx) => {
-            if (idx >= 0 && idx < draftPaletteColors.length) {
-                draftPaletteColors[idx] = origHex;
-            }
-        });
-        renderIndexedPaletteGrid();
-    }
-
-    activeTool = null;
-    toolSnapshot = null;
-    elements.paletteToolPopover.hidden = true;
-    elements.driftControls.hidden = true;
-    mountWheelTo("studio");
-}
-
-function moveSelectedIndicesTo(targetIndex) {
-    if (selectedIndices.size === 0) return;
-
-    const sortedSelected = Array.from(selectedIndices).sort((a, b) => a - b);
-    const movingColors = sortedSelected.map(i => draftPaletteColors[i]);
-    const movingSet = new Set(sortedSelected);
-
-    const remaining = [];
-    const remainingOrigIndices = [];
-    for (let i = 0; i < draftPaletteColors.length; i++) {
-        if (!movingSet.has(i)) {
-            remaining.push(draftPaletteColors[i]);
-            remainingOrigIndices.push(i);
-        }
-    }
-
-    let insertPos = 0;
-    for (let i = 0; i < targetIndex; i++) {
-        if (!movingSet.has(i)) insertPos++;
-    }
-    insertPos = clamp(insertPos, 0, remaining.length);
-
-    remaining.splice(insertPos, 0, ...movingColors);
-    draftPaletteColors = remaining;
-
-    selectedIndices = new Set(
-        movingColors.map((_, offset) => insertPos + offset)
-    );
-    lastSelectedIndex = insertPos;
-    moveArmed = false;
-    closePaletteTool({ restoreDraft: false });
-    updateEditToolbarState();
-    renderIndexedPaletteGrid();
-}
-
-function deleteSelectedIndices() {
-    if (selectedIndices.size === 0 || draftPaletteColors.length <= 1) return;
-
-    const nextColors = draftPaletteColors.filter((_, idx) => !selectedIndices.has(idx));
-    if (nextColors.length === 0) return;
-
-    draftPaletteColors = nextColors;
-    selectedIndices.clear();
-    lastSelectedIndex = null;
-    moveArmed = false;
-    closePaletteTool({ restoreDraft: false });
-    updateEditToolbarState();
-    renderIndexedPaletteGrid();
-}
-
-function computeDropIndexFromPoint(clientX, clientY) {
-    const swatches = Array.from(elements.indexedPaletteGrid.querySelectorAll(".indexed-swatch"));
-    if (swatches.length === 0) return 0;
-
-    for (let i = 0; i < swatches.length; i++) {
-        const rect = swatches[i].getBoundingClientRect();
-        if (
-            clientX >= rect.left &&
-            clientX <= rect.right &&
-            clientY >= rect.top &&
-            clientY <= rect.bottom
-        ) {
-            return clientX > rect.left + rect.width / 2 ? i + 1 : i;
-        }
-    }
-
-    return swatches.length;
-}
-
-function renderIndexedPaletteGrid() {
-    const colors = getActivePaletteColors();
-    elements.indexedPaletteGrid.replaceChildren();
-
-    const fragment = document.createDocumentFragment();
-    colors.forEach((hex, index) => {
-        const swatch = document.createElement("button");
-        swatch.type = "button";
-        swatch.className = "indexed-swatch";
-        swatch.dataset.index = String(index);
-        swatch.style.backgroundColor = hex;
-        swatch.title = isEditingPalette
-            ? `${hex} — Slot ${index + 1}`
-            : `${hex} — Click to select`;
-        swatch.setAttribute("aria-label", `Palette color ${index + 1}: ${hex}`);
-        swatch.setAttribute("role", "listitem");
-
-        if (isEditingPalette && selectedIndices.has(index)) {
-            swatch.classList.add("is-selected");
-            swatch.setAttribute("aria-pressed", "true");
-        }
-
-        if (dragState && dragState.active && dragState.dropIndex === index) {
-            swatch.classList.add("drop-target");
-        }
-
-        swatch.addEventListener("pointerdown", event => {
-            if (!isEditingPalette || event.button !== 0) return;
-            if (!selectedIndices.has(index)) return;
-
-            dragState = {
-                pointerId: event.pointerId,
-                startX: event.clientX,
-                startY: event.clientY,
-                active: false,
-                dropIndex: null
-            };
-            swatch.setPointerCapture(event.pointerId);
-        });
-
-        swatch.addEventListener("pointermove", event => {
-            if (!dragState || dragState.pointerId !== event.pointerId) return;
-
-            const dist = Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY);
-            if (!dragState.active && dist > 8) {
-                dragState.active = true;
-                moveArmed = false;
-                closePaletteTool({ restoreDraft: false });
-            }
-
-            if (dragState.active) {
-                const nextDrop = computeDropIndexFromPoint(event.clientX, event.clientY);
-                if (dragState.dropIndex !== nextDrop) {
-                    dragState.dropIndex = nextDrop;
-                    elements.indexedPaletteGrid.querySelectorAll(".indexed-swatch").forEach((el, i) => {
-                        el.classList.toggle("drop-target", i === nextDrop);
-                    });
-                }
-            }
-        });
-
-        const finishSwatchPointer = event => {
-            if (!dragState || dragState.pointerId !== event.pointerId) return;
-            const wasDragging = dragState.active;
-            const dropIndex = dragState.dropIndex;
-            dragState = null;
-
-            if (wasDragging && dropIndex !== null) {
-                suppressNextClick = true;
-                moveSelectedIndicesTo(dropIndex);
-            }
-        };
-
-        swatch.addEventListener("pointerup", finishSwatchPointer);
-        swatch.addEventListener("pointercancel", finishSwatchPointer);
-
-        swatch.addEventListener("click", event => {
-            if (suppressNextClick) {
-                suppressNextClick = false;
-                return;
-            }
-
-            if (!isEditingPalette) {
-                updateColor(hex);
-                return;
-            }
-
-            if (moveArmed) {
-                moveSelectedIndicesTo(index);
-                return;
-            }
-
-            if (event.shiftKey && lastSelectedIndex !== null) {
-                const start = Math.min(lastSelectedIndex, index);
-                const end = Math.max(lastSelectedIndex, index);
-                for (let i = start; i <= end; i++) {
-                    selectedIndices.add(i);
-                }
-            } else if (selectedIndices.has(index)) {
-                selectedIndices.delete(index);
-            } else {
-                selectedIndices.add(index);
-            }
-
-            lastSelectedIndex = index;
-            closePaletteTool({ restoreDraft: false });
-            updateEditToolbarState();
-            renderIndexedPaletteGrid();
-        });
-
-        fragment.appendChild(swatch);
-    });
-
-    elements.indexedPaletteGrid.appendChild(fragment);
-}
-
-function renderIndexedPalette(colors, { sourceLabel = "Extracted from the loaded image" } = {}) {
-    indexedPaletteColors = colors;
-    elements.indexedPaletteGrid.replaceChildren();
-
-    if (colors.length === 0) {
-        elements.indexedPaletteSection.hidden = true;
-        return;
-    }
-
-    elements.indexedPaletteTitle.textContent = `Indexed ${colors.length}-color palette`;
-    elements.indexedPaletteGrid.setAttribute("aria-label", `${colors.length} indexed colors`);
-    elements.indexedPaletteMeta.textContent =
-        `${colors.length} colors (${sourceLabel}). Tap any swatch to select it.`;
-
-    renderIndexedPaletteGrid();
-    elements.indexedPaletteSection.hidden = false;
-}
-
-elements.paletteEditBtn.addEventListener("click", enterPaletteEditMode);
-elements.savePaletteEditsBtn.addEventListener("click", () => exitPaletteEditMode({ discard: false }));
-elements.cancelPaletteEditsBtn.addEventListener("click", () => exitPaletteEditMode({ discard: true }));
-
-elements.editSelectAllBtn.addEventListener("click", () => {
-    selectedIndices = new Set(draftPaletteColors.map((_, i) => i));
-    closePaletteTool({ restoreDraft: false });
-    updateEditToolbarState();
-    renderIndexedPaletteGrid();
-});
-
-elements.editClearSelBtn.addEventListener("click", () => {
-    selectedIndices.clear();
-    lastSelectedIndex = null;
-    moveArmed = false;
-    closePaletteTool({ restoreDraft: false });
-    updateEditToolbarState();
-    renderIndexedPaletteGrid();
-});
-
-elements.editReplaceBtn.addEventListener("click", () => openPaletteTool("replace"));
-elements.editToneBtn.addEventListener("click", () => openPaletteTool("tone"));
-elements.editDeleteBtn.addEventListener("click", deleteSelectedIndices);
-
-elements.editMoveBtn.addEventListener("click", () => {
-    if (selectedIndices.size === 0) return;
-    closePaletteTool({ restoreDraft: false });
-    moveArmed = !moveArmed;
-    updateEditToolbarState();
-});
-
-elements.paletteToolCloseBtn.addEventListener("click", () => closePaletteTool({ restoreDraft: false }));
-
-elements.driftHueSlider.addEventListener("input", applyDriftsToSnapshot);
-elements.driftSatSlider.addEventListener("input", applyDriftsToSnapshot);
-elements.driftLightSlider.addEventListener("input", applyDriftsToSnapshot);
-
-function buildPaletteExportCanvas(colors, cellSize = 32, cols = 16) {
-    const rows = Math.ceil(colors.length / cols);
-    const canvas = document.createElement("canvas");
-    canvas.width = cols * cellSize;
-    canvas.height = rows * cellSize;
-
-    const exportCtx = canvas.getContext("2d");
-    exportCtx.fillStyle = "#17191f";
-    exportCtx.fillRect(0, 0, canvas.width, canvas.height);
-
-    colors.forEach((hex, i) => {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        exportCtx.fillStyle = hex;
-        exportCtx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
-    });
-
-    return canvas;
-}
-
-function buildActBytes(colors) {
-    const bytes = new Uint8Array(772);
-    const count = Math.min(colors.length, 256);
-
-    for (let i = 0; i < count; i++) {
-        const rgb = hexToRgb(colors[i]);
-        if (!rgb) continue;
-        const offset = i * 3;
-        bytes[offset] = rgb.r;
-        bytes[offset + 1] = rgb.g;
-        bytes[offset + 2] = rgb.b;
-    }
-
-    bytes[768] = (count >> 8) & 0xFF;
-    bytes[769] = count & 0xFF;
-    bytes[770] = 0xFF;
-    bytes[771] = 0xFF;
-    return bytes;
-}
-
-function buildGplText(colors, name = "Arcobaleno Palette") {
-    const safeName = name.replace(/[\r\n]+/g, " ").trim() || "Arcobaleno Palette";
-    const lines = [
-        "GIMP Palette",
-        `Name: ${safeName}`,
-        "Columns: 16",
-        "#"
-    ];
-
-    for (const hex of colors) {
-        const rgb = hexToRgb(hex);
-        if (!rgb) continue;
-        const r = String(rgb.r).padStart(3, " ");
-        const g = String(rgb.g).padStart(3, " ");
-        const b = String(rgb.b).padStart(3, " ");
-        lines.push(`${r} ${g} ${b} ${hex}`);
-    }
-
-    return lines.join("\n") + "\n";
-}
 
 function downloadBlob(blob, fileName) {
     const url = URL.createObjectURL(blob);
@@ -1807,7 +648,8 @@ function downloadBlob(blob, fileName) {
 }
 
 async function exportIndexedPalette(format) {
-    const count = indexedPaletteColors.length;
+    const colors = paletteEditor.getColors();
+    const count = colors.length;
     if (count === 0) return;
 
     const slug = (loadedPaletteName || "arcobaleno")
@@ -1816,7 +658,7 @@ async function exportIndexedPalette(format) {
         .replace(/^-|-$/g, "") || "arcobaleno";
 
     if (format === "png") {
-        const exportCanvas = buildPaletteExportCanvas(indexedPaletteColors, 32, 16);
+        const exportCanvas = buildPaletteExportCanvas(colors, 32, 16);
         const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
         if (!blob) return;
 
@@ -1825,31 +667,23 @@ async function exportIndexedPalette(format) {
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
             try {
-                await navigator.share({
-                    files: [file],
-                    title: `${loadedPaletteName} (${count} colors)`
-                });
+                await navigator.share({ files: [file], title: `${loadedPaletteName} (${count})` });
                 return;
             } catch (err) {
                 if (err && err.name === "AbortError") return;
             }
         }
-
         downloadBlob(blob, fileName);
         return;
     }
 
     if (format === "act") {
-        const bytes = buildActBytes(indexedPaletteColors);
-        const blob = new Blob([bytes], { type: "application/octet-stream" });
-        downloadBlob(blob, `${slug}-${count}.act`);
+        downloadBlob(new Blob([buildActBytes(colors)], { type: "application/octet-stream" }), `${slug}-${count}.act`);
         return;
     }
 
     if (format === "gpl") {
-        const gplText = buildGplText(indexedPaletteColors, loadedPaletteName);
-        const blob = new Blob([gplText], { type: "text/plain;charset=utf-8" });
-        downloadBlob(blob, `${slug}-${count}.gpl`);
+        downloadBlob(new Blob([buildGplText(colors, loadedPaletteName)], { type: "text/plain;charset=utf-8" }), `${slug}-${count}.gpl`);
     }
 }
 
@@ -1862,33 +696,28 @@ exportOptionButtons.forEach(button => {
 });
 
 // ==========================================
-// TONAL SCALE & HARMONY PALETTES
+// TONAL SCALE, HARMONIES & ANALYSIS
 // ==========================================
 
-function renderPalette(elementId, colors, unitLabel = "COLORS") {
+function renderPalette(elementId, colors, unitKey = "harmonies.unit") {
     const container = document.getElementById(elementId);
-
-    if (!container) {
-        console.error(`Arcobaleno: Missing palette: ${elementId}`);
-        return;
-    }
+    if (!container) return;
 
     const card = container.closest(".harmony-card");
     const countLabel = card?.querySelector(".harmony-heading span");
     if (countLabel) {
-        countLabel.textContent = `${colors.length} ${unitLabel}`;
+        countLabel.textContent = `${colors.length} ${t(unitKey)}`;
     }
 
     container.replaceChildren();
-
     const fragment = document.createDocumentFragment();
 
     colors.forEach((color, index) => {
         const swatch = document.createElement("button");
         swatch.className = "palette-swatch";
         swatch.type = "button";
-        swatch.title = `${color} — Click to select`;
-        swatch.setAttribute("aria-label", `Select ${color}, color ${index + 1}`);
+        swatch.title = t("swatch.title", { hex: color });
+        swatch.setAttribute("aria-label", t("swatch.aria", { hex: color, index: index + 1 }));
 
         const colorBlock = document.createElement("span");
         colorBlock.className = "swatch-color";
@@ -1899,11 +728,7 @@ function renderPalette(elementId, colors, unitLabel = "COLORS") {
         hexLabel.textContent = color;
 
         swatch.append(colorBlock, hexLabel);
-
-        swatch.addEventListener("click", () => {
-            updateColor(color);
-        });
-
+        swatch.addEventListener("click", () => updateColor(color));
         fragment.appendChild(swatch);
     });
 
@@ -1911,23 +736,17 @@ function renderPalette(elementId, colors, unitLabel = "COLORS") {
 }
 
 function updateTonalScale(hex) {
-    const tones = getTonalScale(hex, 10);
-    renderPalette("tonalScale", tones, "TONES");
+    renderPalette("tonalScale", getTonalScale(hex, 10), "tonal.unit");
 }
 
 function updateHarmonies(hex) {
     const harmonies = getHarmonies(hex);
-
     renderPalette("complementary", harmonies.complementary);
     renderPalette("analogous", harmonies.analogous);
     renderPalette("triadic", harmonies.triadic);
     renderPalette("splitComplementary", harmonies.splitComplementary);
     renderPalette("tetradic", harmonies.tetradic);
 }
-
-// ==========================================
-// COLOR ANALYSIS
-// ==========================================
 
 function updateAnalysis(rgb, hex) {
     const luminance = getRelativeLuminanceFromRgb(rgb);
@@ -1970,22 +789,9 @@ function updateColor(hex) {
 
     elements.hexInput.value = normalizedHex;
     elements.rgbInput.value = [rgb.r, rgb.g, rgb.b].join(", ");
-    elements.hslInput.value = [
-        Math.round(hsl.h),
-        Math.round(hsl.s),
-        Math.round(hsl.l)
-    ].join(", ");
-    elements.hsvInput.value = [
-        Math.round(currentHSV.h),
-        Math.round(currentHSV.s),
-        Math.round(currentHSV.v)
-    ].join(", ");
-    elements.cmykInput.value = [
-        Math.round(cmyk.c),
-        Math.round(cmyk.m),
-        Math.round(cmyk.y),
-        Math.round(cmyk.k)
-    ].join(", ");
+    elements.hslInput.value = [Math.round(hsl.h), Math.round(hsl.s), Math.round(hsl.l)].join(", ");
+    elements.hsvInput.value = [Math.round(currentHSV.h), Math.round(currentHSV.s), Math.round(currentHSV.v)].join(", ");
+    elements.cmykInput.value = [Math.round(cmyk.c), Math.round(cmyk.m), Math.round(cmyk.y), Math.round(cmyk.k)].join(", ");
 
     elements.colorPreview.style.backgroundColor = normalizedHex;
     elements.paletteColorPreview.style.backgroundColor = normalizedHex;
@@ -1997,8 +803,8 @@ function updateColor(hex) {
     elements.brightnessSlider.value = roundedV;
     elements.brightnessValue.textContent = `${roundedV}%`;
 
-    if (activeView === "studio" || activeTool === "replace-single") {
-        drawWheel();
+    if (activeView === "studio" || paletteEditor.getActiveTool() === "replace-single") {
+        wheelController.scheduleDraw();
     } else if (activeView === "palettes" && imageLoaded) {
         drawImagePicker();
     }
@@ -2011,13 +817,12 @@ function updateColor(hex) {
 }
 
 // ==========================================
-// INPUT EVENT LISTENERS
+// INPUT LISTENERS
 // ==========================================
 
 elements.hexInput.addEventListener("change", event => {
     let value = event.target.value.trim();
     if (!value.startsWith("#")) value = "#" + value;
-
     if (!updateColor(value)) {
         setInvalid(elements.hexInput, true);
         updateColor(currentHex);
@@ -2026,7 +831,7 @@ elements.hexInput.addEventListener("change", event => {
 
 elements.rgbInput.addEventListener("change", event => {
     const values = parseValues(event.target.value, 3);
-    if (!values || values.some(v => v < 0 || v > 255)) {
+    if (!values || values.some(v => !Number.isInteger(v) || v < 0 || v > 255)) {
         setInvalid(elements.rgbInput, true);
         updateColor(currentHex);
         return;
@@ -2085,23 +890,17 @@ elements.brightnessSlider.addEventListener("input", event => {
         scrubAnchorHue = currentHSV.h;
     }
     currentHSV.v = clamp(Number(event.target.value), 0, 100);
-    const rgb = hsvToRgb(scrubAnchorHue ?? currentHSV.h, currentHSV.s, currentHSV.v);
-    const nextHex = rgbObjectToHex(rgb);
+    const nextHex = rgbObjectToHex(hsvToRgb(scrubAnchorHue ?? currentHSV.h, currentHSV.s, currentHSV.v));
     updateColor(nextHex);
-
-    if (activeTool === "replace-single" && selectedIndices.size === 1) {
-        const targetIdx = Array.from(selectedIndices)[0];
-        draftPaletteColors[targetIdx] = nextHex;
-        renderIndexedPaletteGrid();
-    }
+    paletteEditor.applySingleReplace(nextHex);
 });
 
 const finishBrightnessScrub = () => {
     if (!brightnessScrubbing) return;
     brightnessScrubbing = false;
     scrubAnchorHue = null;
-    cachedInnerHue = null;
-    drawWheel();
+    wheelController.invalidateInnerCache();
+    wheelController.scheduleDraw();
 };
 
 elements.brightnessSlider.addEventListener("change", finishBrightnessScrub);
@@ -2119,13 +918,13 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 
         try {
             await navigator.clipboard.writeText(input.value);
-            button.textContent = "Copied!";
+            button.textContent = t("inspector.copied");
             setTimeout(() => {
-                button.textContent = "Copy";
+                button.textContent = t("inspector.copy");
             }, 1200);
         } catch (error) {
             console.error("Clipboard error:", error);
-            button.textContent = "Copy failed";
+            button.textContent = t("inspector.copyFailed");
         }
     });
 });
@@ -2134,8 +933,8 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 // INITIALIZE APPLICATION
 // ==========================================
 
-console.log("Arcobaleno Color Laboratory initialized.");
-buildPolarLut();
+setLocale(readStoredLocale(), { persist: false });
+setWheelShape(readPref("wheelShape", "wheel"));
 updateColor(INITIAL_HEX);
 
 const initialHashMatch = window.location.hash.match(/^#view=(studio|palettes|reference)$/);
