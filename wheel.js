@@ -151,13 +151,22 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
         targetCtx.restore();
     }
 
-    function getTriangleVertices(hueDeg) {
-        const baseAngle = (hueDeg - 90) * Math.PI / 180;
+    function getTriangleVertices() {
         const r = ringInnerRadius * 0.94;
+        const degToRad = deg => (deg * Math.PI) / 180;
         return {
-            hueVertex: { x: center + Math.cos(baseAngle) * r, y: center + Math.sin(baseAngle) * r },
-            whiteVertex: { x: center + Math.cos(baseAngle + (Math.PI * 2) / 3) * r, y: center + Math.sin(baseAngle + (Math.PI * 2) / 3) * r },
-            blackVertex: { x: center + Math.cos(baseAngle - (Math.PI * 2) / 3) * r, y: center + Math.sin(baseAngle - (Math.PI * 2) / 3) * r }
+            hueVertex: {
+                x: center + Math.cos(degToRad(-90)) * r,
+                y: center + Math.sin(degToRad(-90)) * r
+            },
+            whiteVertex: {
+                x: center + Math.cos(degToRad(30)) * r,
+                y: center + Math.sin(degToRad(30)) * r
+            },
+            blackVertex: {
+                x: center + Math.cos(degToRad(150)) * r,
+                y: center + Math.sin(degToRad(150)) * r
+            }
         };
     }
 
@@ -171,7 +180,7 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
         drawHueRing(innerCtx);
 
         if (currentShape === "triangle") {
-            const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(hueDeg);
+            const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices();
             const pureRgb = hsvToRgb(hueDeg, 100, 100);
 
             innerCtx.save();
@@ -273,7 +282,7 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
             drawMarker(ctx, center + Math.cos(hueRad) * ringMid, center + Math.sin(hueRad) * ringMid, dpr);
 
             if (shape === "triangle") {
-                const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(roundedHue);
+                const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices();
                 const s = hsv.s / 100;
                 const v = hsv.v / 100;
                 const wHue = v * s;
@@ -333,8 +342,7 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
             if (dragTarget === "ring") {
                 next.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
             } else if (shape === "triangle") {
-                const roundedHue = Math.round(normalizeHue(next.h));
-                const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices(roundedHue);
+                const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices();
                 let { wA, wB, wC } = pointInTriangle(x, y, hueVertex, whiteVertex, blackVertex);
                 wA = Math.max(0, wA);
                 wB = Math.max(0, wB);
@@ -358,7 +366,7 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
     }
 
     canvas.addEventListener("pointerdown", event => {
-        dragTarget = "wheel";
+        dragTarget = shape === "wheel" ? "wheel" : null;
         canvas.setPointerCapture(event.pointerId);
         selectPosition(event, true);
     });
