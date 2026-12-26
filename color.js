@@ -1,6 +1,6 @@
 /*
  * Arcobaleno - Color Engine
- * Version 0.4.0
+ * Version 0.5.0
  */
 
 function clamp(value, min, max) {
@@ -220,24 +220,47 @@ export function rotateHue(hex, degrees) {
     return hslToHex(hsl.h + degrees, hsl.s, hsl.l);
 }
 
-// 10-step tonal scale (deep shades -> active color -> light tints)
-export function getTonalScale(hex, count = 10) {
+function mixRgb(a, b, t) {
+    const amount = clamp(t, 0, 1);
+    return {
+        r: a.r + (b.r - a.r) * amount,
+        g: a.g + (b.g - a.g) * amount,
+        b: a.b + (b.b - a.b) * amount
+    };
+}
+
+// Three distinct 5-swatch groups: tints (toward white), shades (toward black), lights (high-key pastel)
+export function getTonalGroups(hex, count = 5) {
     const rgb = hexToRgb(hex);
-    if (!rgb) return [];
+    if (!rgb) {
+        return { tints: [], shades: [], lights: [] };
+    }
 
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-    const lightnessStops = [8, 15, 24, 34, 45, 57, 69, 80, 89, 95];
+    const white = { r: 255, g: 255, b: 255 };
+    const black = { r: 0, g: 0, b: 0 };
 
-    return Array.from({ length: count }, (_, i) => {
-        const idx = Math.round((i / Math.max(1, count - 1)) * (lightnessStops.length - 1));
-        const targetL = lightnessStops[idx];
-        const satFactor = targetL < 50
-            ? 0.85 + (targetL / 50) * 0.15
-            : 1 - ((targetL - 50) / 50) * 0.45;
-        const sat = clamp(hsl.s * satFactor, 0, 100);
+    const tints = Array.from({ length: count }, (_, i) => {
+        const ratio = (i + 1) / (count + 1);
+        const mixed = mixRgb(rgb, white, ratio * 0.85);
+        return rgbToHex(mixed.r, mixed.g, mixed.b);
+    });
 
+    const shades = Array.from({ length: count }, (_, i) => {
+        const ratio = (i + 1) / (count + 1);
+        const mixed = mixRgb(rgb, black, ratio * 0.88);
+        return rgbToHex(mixed.r, mixed.g, mixed.b);
+    });
+
+    const lightStops = [74, 80, 86, 91, 96];
+    const lights = Array.from({ length: count }, (_, i) => {
+        const idx = Math.round((i / Math.max(1, count - 1)) * (lightStops.length - 1));
+        const targetL = lightStops[idx];
+        const sat = clamp(hsl.s * (0.55 - (i / Math.max(1, count - 1)) * 0.25), 0, 100);
         return hslToHex(hsl.h, sat, targetL);
     });
+
+    return { tints, shades, lights };
 }
 
 // Build a palette from explicit { offset, light, sat } steps
@@ -262,7 +285,6 @@ function generateHarmony(hex, steps) {
 
 export function getHarmonies(hex) {
     return {
-        // 2 hues x 3 tones (shade, base/pure, tint) = 6 swatches
         complementary: generateHarmony(hex, [
             { offset: 0, light: -14, sat: -4 },
             { offset: 0, isBase: true },
@@ -271,8 +293,6 @@ export function getHarmonies(hex) {
             { offset: 180, light: 0, sat: 0 },
             { offset: 180, light: 14, sat: -6 }
         ]),
-
-        // 5 neighboring hues x 1 tone = 5 swatches
         analogous: generateHarmony(hex, [
             { offset: -30 },
             { offset: -15 },
@@ -280,8 +300,6 @@ export function getHarmonies(hex) {
             { offset: 15 },
             { offset: 30 }
         ]),
-
-        // 3 hues x 2 tones = 6 swatches
         triadic: generateHarmony(hex, [
             { offset: 0, isBase: true },
             { offset: 0, light: 14, sat: -6 },
@@ -290,8 +308,6 @@ export function getHarmonies(hex) {
             { offset: 240 },
             { offset: 240, light: -14, sat: -4 }
         ]),
-
-        // 3 hues x 2 tones = 6 swatches
         splitComplementary: generateHarmony(hex, [
             { offset: 0, isBase: true },
             { offset: 0, light: 14, sat: -6 },
@@ -300,8 +316,6 @@ export function getHarmonies(hex) {
             { offset: 210 },
             { offset: 210, light: -14, sat: -4 }
         ]),
-
-        // 4 equidistant hues x 1 tone = 4 swatches
         tetradic: generateHarmony(hex, [
             { offset: 0, isBase: true },
             { offset: 90 },
