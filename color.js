@@ -1,6 +1,6 @@
 /*
  * Arcobaleno - Color Engine
- * Version 0.5.0
+ * Version 0.6.0
  */
 
 function clamp(value, min, max) {
@@ -263,65 +263,27 @@ export function getTonalGroups(hex, count = 5) {
     return { tints, shades, lights };
 }
 
-// Build a palette from explicit { offset, light, sat } steps
-function generateHarmony(hex, steps) {
+// Build a palette from explicit hue offsets (strict color-theory chords)
+function generateHarmony(hex, offsets) {
     const rgb = hexToRgb(hex);
     if (!rgb) return [];
 
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    const baseHex = rgbToHex(rgb.r, rgb.g, rgb.b);
 
-    return steps.map(({ offset, light = 0, sat = 0, isBase = false }) => {
-        if (isBase) {
-            return rgbToHex(rgb.r, rgb.g, rgb.b);
-        }
-
-        const hue = normalizeHue(hsl.h + offset);
-        const s = clamp(hsl.s + sat, 0, 100);
-        const l = clamp(hsl.l + light, 0, 100);
-
-        return hslToHex(hue, s, l);
+    return offsets.map(offset => {
+        if (offset === 0) return baseHex;
+        return hslToHex(normalizeHue(hsl.h + offset), hsl.s, hsl.l);
     });
 }
 
 export function getHarmonies(hex) {
     return {
-        complementary: generateHarmony(hex, [
-            { offset: 0, light: -14, sat: -4 },
-            { offset: 0, isBase: true },
-            { offset: 0, light: 14, sat: -6 },
-            { offset: 180, light: -14, sat: -4 },
-            { offset: 180, light: 0, sat: 0 },
-            { offset: 180, light: 14, sat: -6 }
-        ]),
-        analogous: generateHarmony(hex, [
-            { offset: -30 },
-            { offset: -15 },
-            { offset: 0, isBase: true },
-            { offset: 15 },
-            { offset: 30 }
-        ]),
-        triadic: generateHarmony(hex, [
-            { offset: 0, isBase: true },
-            { offset: 0, light: 14, sat: -6 },
-            { offset: 120 },
-            { offset: 120, light: -14, sat: -4 },
-            { offset: 240 },
-            { offset: 240, light: -14, sat: -4 }
-        ]),
-        splitComplementary: generateHarmony(hex, [
-            { offset: 0, isBase: true },
-            { offset: 0, light: 14, sat: -6 },
-            { offset: 150 },
-            { offset: 150, light: -14, sat: -4 },
-            { offset: 210 },
-            { offset: 210, light: -14, sat: -4 }
-        ]),
-        tetradic: generateHarmony(hex, [
-            { offset: 0, isBase: true },
-            { offset: 90 },
-            { offset: 180 },
-            { offset: 270 }
-        ])
+        complementary: generateHarmony(hex, [0, 180]),
+        analogous: generateHarmony(hex, [-30, 0, 30]),
+        triadic: generateHarmony(hex, [0, 120, 240]),
+        splitComplementary: generateHarmony(hex, [0, 150, 210]),
+        tetradic: generateHarmony(hex, [0, 90, 180, 270])
     };
 }
 
