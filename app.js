@@ -88,7 +88,6 @@ const elements = {
     paletteColorPreview: document.getElementById("paletteColorPreview"),
     currentHex: document.getElementById("currentHex"),
     paletteCurrentHex: document.getElementById("paletteCurrentHex"),
-    fabColorDot: document.getElementById("fabColorDot"),
 
     selectorTitle: document.getElementById("selectorTitle"),
     wheelHostStudio: document.getElementById("wheelHostStudio"),
@@ -238,6 +237,8 @@ function setActiveView(viewName, { syncHash = true } = {}) {
 
     if (targetView !== "palettes" && paletteEditor.isEditing()) {
         paletteEditor.exitEditMode({ discard: true });
+    } else if (paletteEditor.getActiveTool()) {
+        paletteEditor.closeTool({ restoreDraft: true });
     }
 
     viewPanels.forEach(panel => {
@@ -283,37 +284,52 @@ window.addEventListener("hashchange", () => {
 // POPOVERS & ACCESSIBLE MENUS
 // ==========================================
 
-function setBasePickerOpen(isOpen) {
+function setBasePickerOpen(isOpen, { restoreFocus = false } = {}) {
+    const wasOpen = !elements.basePickerPopover.hidden;
     elements.basePickerPopover.hidden = !isOpen;
     elements.basePickerBtn.setAttribute("aria-expanded", String(isOpen));
+    if (restoreFocus && wasOpen && !isOpen) {
+        elements.basePickerBtn.focus();
+    }
 }
 
-function setInspectorOpen(isOpen) {
+function setInspectorOpen(isOpen, { restoreFocus = false } = {}) {
+    const wasOpen = !elements.inspectorPanel.hidden;
     elements.inspectorPanel.hidden = !isOpen;
     elements.inspectorFab.setAttribute("aria-expanded", String(isOpen));
+    if (restoreFocus && wasOpen && !isOpen) {
+        elements.inspectorFab.focus();
+    }
 }
 
-function setExportPopoverOpen(isOpen) {
+function setExportPopoverOpen(isOpen, { focusFirst = false } = {}) {
     elements.exportFormatPopover.hidden = !isOpen;
     elements.exportPaletteBtn.setAttribute("aria-expanded", String(isOpen));
-    if (isOpen && exportOptionButtons.length > 0) {
+    if (isOpen && focusFirst && exportOptionButtons.length > 0) {
         exportOptionButtons[0].focus();
     }
 }
 
-elements.basePickerBtn.addEventListener("click", () => {
+elements.basePickerBtn.addEventListener("click", event => {
+    event.stopPropagation();
     setBasePickerOpen(elements.basePickerPopover.hidden);
 });
-elements.basePickerCloseBtn.addEventListener("click", () => setBasePickerOpen(false));
-elements.inspectorFab.addEventListener("click", () => {
+elements.basePickerCloseBtn.addEventListener("click", () => {
+    setBasePickerOpen(false, { restoreFocus: true });
+});
+
+elements.inspectorFab.addEventListener("click", event => {
+    event.stopPropagation();
     setInspectorOpen(elements.inspectorPanel.hidden);
 });
-elements.inspectorCloseBtn.addEventListener("click", () => setInspectorOpen(false));
+elements.inspectorCloseBtn.addEventListener("click", () => {
+    setInspectorOpen(false, { restoreFocus: true });
+});
 
 elements.exportPaletteBtn.addEventListener("click", event => {
     event.stopPropagation();
     if (paletteEditor.getColors().length === 0 || paletteEditor.isEditing()) return;
-    setExportPopoverOpen(elements.exportFormatPopover.hidden);
+    setExportPopoverOpen(elements.exportFormatPopover.hidden, { focusFirst: true });
 });
 
 elements.exportFormatPopover.addEventListener("keydown", event => {
@@ -332,7 +348,7 @@ elements.exportFormatPopover.addEventListener("keydown", event => {
 document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
     if (paletteEditor.getActiveTool()) {
-        paletteEditor.closeTool();
+        paletteEditor.closeTool({ restoreDraft: true });
         return;
     }
     if (paletteEditor.isMoveArmed()) {
@@ -342,9 +358,15 @@ document.addEventListener("keydown", event => {
     if (!elements.exportFormatPopover.hidden) {
         setExportPopoverOpen(false);
         elements.exportPaletteBtn.focus();
+        return;
     }
-    if (!elements.basePickerPopover.hidden) setBasePickerOpen(false);
-    if (!elements.inspectorPanel.hidden) setInspectorOpen(false);
+    if (!elements.basePickerPopover.hidden) {
+        setBasePickerOpen(false, { restoreFocus: true });
+        return;
+    }
+    if (!elements.inspectorPanel.hidden) {
+        setInspectorOpen(false, { restoreFocus: true });
+    }
 });
 
 document.addEventListener("click", event => {
@@ -382,7 +404,7 @@ document.querySelectorAll("[data-base-hex]").forEach(button => {
         const hex = button.dataset.baseHex;
         if (hex) {
             updateColor(hex);
-            setBasePickerOpen(false);
+            setBasePickerOpen(false, { restoreFocus: true });
         }
     });
 });
@@ -759,6 +781,13 @@ function updateAnalysis(rgb, hex) {
     elements.luminanceValue.textContent = luminance.toFixed(4);
     elements.whiteContrast.textContent = `${whiteRatio.toFixed(2)}:1`;
     elements.blackContrast.textContent = `${blackRatio.toFixed(2)}:1`;
+
+    const isLight = luminance > 0.36;
+    elements.inspectorFab.style.setProperty("--fab-color", hex);
+    elements.inspectorFab.style.setProperty(
+        "--fab-ring",
+        isLight ? "rgba(20, 19, 26, 0.36)" : "rgba(255, 255, 255, 0.36)"
+    );
 }
 
 // ==========================================
@@ -798,7 +827,6 @@ function updateColor(hex) {
 
     elements.colorPreview.style.backgroundColor = normalizedHex;
     elements.paletteColorPreview.style.backgroundColor = normalizedHex;
-    elements.fabColorDot.style.backgroundColor = normalizedHex;
     elements.currentHex.textContent = normalizedHex;
     elements.paletteCurrentHex.textContent = normalizedHex;
 
