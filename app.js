@@ -71,6 +71,51 @@ function setInvalid(input, isInvalid) {
     input.setAttribute("aria-invalid", isInvalid ? "true" : "false");
 }
 
+function isCapacitorNative() {
+    return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+}
+
+async function resolveCapacitorPlugins() {
+    const globalPlugins = window.Capacitor?.Plugins;
+    let Filesystem = globalPlugins?.Filesystem ?? null;
+    let Share = globalPlugins?.Share ?? null;
+
+    if (!Filesystem) {
+        try {
+            const mod = await import("@capacitor/filesystem");
+            Filesystem = mod.Filesystem;
+        } catch {
+            // Unavailable in non-bundled browser builds
+        }
+    }
+
+    if (!Share) {
+        try {
+            const mod = await import("@capacitor/share");
+            Share = mod.Share;
+        } catch {
+            // Unavailable in non-bundled browser builds
+        }
+    }
+
+    return { Filesystem, Share };
+}
+
+function uint8ToBase64(bytes) {
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        const slice = bytes.subarray(i, i + chunkSize);
+        binary += String.fromCharCode.apply(null, slice);
+    }
+    return btoa(binary);
+}
+
+async function blobToBase64(blob) {
+    const buffer = await blob.arrayBuffer();
+    return uint8ToBase64(new Uint8Array(buffer));
+}
+
 // ==========================================
 // DOM REFERENCES
 // ==========================================
@@ -175,7 +220,7 @@ let scrubAnchorHue = null;
 let activeView = "studio";
 
 let activeExportTrigger = null;
-let activeExportSource = null; // null | { type: "indexed" } | { type: "section", key: string, label: string }
+let activeExportSource = null;
 const sectionColors = new Map();
 
 let imageLoaded = false;
@@ -723,7 +768,7 @@ imageCanvas.addEventListener("keydown", event => {
 });
 
 // ==========================================
-// EXPORT
+// EXPORT (WEB + CAPACITOR NATIVE)
 // ==========================================
 
 function downloadBlob(blob, fileName) {
@@ -735,6 +780,61 @@ function downloadBlob(blob, fileName) {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+}
+
+async function exportNativeCapacitor(blob, fileName, mimeType, title) {
+    const { Filesystem, Share } = await resolveCapacitorPlugins();
+    if (!Filesystem || !Share) {
+        return false;
+    }
+
+    const base64Data = await blobToBase64(blob);
+    const path = `arcobaleno-exports/${fileName}`;
+
+    await Filesystem.writeFile({
+        path,
+        data: base64Data,
+        directory: "CACHE",
+        recursive: true
+    });
+
+    const uriResult = await Filesystem.getUri({
+        path,
+        directory: "CACHE"
+    });
+
+    await Share.share({
+        title,
+        text: fileName,
+        files: [uriResult.uri],
+        dialogTitle: title
+    });
+
+    return true;
+}
+
+async function deliverExportBlob(blob, fileName, mimeType, title) {
+    if (isCapacitorNative()) {
+        try {
+            const handled = await exportNativeCapacitor(blob, fileName, mimeType, title);
+            if (handled) return;
+        } catch (err) {
+            if (err && err.name === "AbortError") return;
+            console.error("Capacitor export failed, falling back to Web Share/download:", err);
+        }
+    }
+
+    const file = new File([blob], fileName, { type: mimeType });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title });
+            return;
+        } catch (err) {
+            if (err && err.name === "AbortError") return;
+        }
+    }
+
+    downloadBlob(blob, fileName);
 }
 
 async function exportPalette(format, source = activeExportSource) {
@@ -749,34 +849,27 @@ async function exportPalette(format, source = activeExportSource) {
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "") || "arcobaleno";
 
+    const title = `${paletteName} (${count})`;
+
     if (format === "png") {
         const cols = Math.min(count, 16);
         const exportCanvas = buildPaletteExportCanvas(colors, 32, cols);
         const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
         if (!blob) return;
 
-        const fileName = `${slug}-${count}-palette.png`;
-        const file = new File([blob], fileName, { type: "image/png" });
-
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            try {
-                await navigator.share({ files: [file], title: `${paletteName} (${count})` });
-                return;
-            } catch (err) {
-                if (err && err.name === "AbortError") return;
-            }
-        }
-        downloadBlob(blob, fileName);
+        await deliverExportBlob(blob, `${slug}-${count}-palette.png`, "image/png", title);
         return;
     }
 
     if (format === "act") {
-        downloadBlob(new Blob([buildActBytes(colors)], { type: "application/octet-stream" }), `${slug}-${count}.act`);
+        const blob = new Blob([buildActBytes(colors)], { type: "application/octet-stream" });
+        await deliverExportBlob(blob, `${slug}-${count}.act`, "application/octet-stream", title);
         return;
     }
 
     if (format === "gpl") {
-        downloadBlob(new Blob([buildGplText(colors, paletteName)], { type: "text/plain;charset=utf-8" }), `${slug}-${count}.gpl`);
+        const blob = new Blob([buildGplText(colors, paletteName)], { type: "text/plain;charset=utf-8" });
+        await deliverExportBlob(blob, `${slug}-${count}.gpl`, "text/plain", title);
     }
 }
 
