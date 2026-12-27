@@ -1,6 +1,6 @@
 /*
  * Arcobaleno - Internationalization (i18n)
- * Version 0.3.1
+ * Version 0.3.2
  */
 
 const STORAGE_KEY = "arcobaleno:locale";
@@ -352,9 +352,14 @@ export function setLocale(code, { persist = true } = {}) {
         }
     }
     applyTranslations();
+    document.documentElement.classList.remove("i18n-pending");
     return true;
 }
 
 export function registerLocale(code, messages) {
     locales[code] = { ...locales.en, ...messages };
+}
+
+export function getLocaleDictionary(code) {
+    return hasOwnKey(locales, code) ? locales[code] : locales.en;
 }
