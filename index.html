@@ -85,35 +85,103 @@
                             </div>
                         </div>
 
-                        <div class="wheel-host" id="wheelHostStudio">
-                            <canvas
-                                id="colorWheel"
-                                width="320"
-                                height="320"
-                                data-i18n-aria="selector.canvasAria"
-                                aria-label="Interactive HSV color selector. Left and right arrows adjust hue; up and down arrows adjust saturation."
-                                aria-roledescription="2D color selector"
-                                role="slider"
-                                tabindex="0"
-                                aria-valuemin="0"
-                                aria-valuemax="360"
-                                aria-valuenow="254"
-                                aria-valuetext="254 degrees hue, 60% saturation, 84% value"
-                            ></canvas>
+                        <div class="wheel-stage" id="wheelStage">
+                            <div class="wheel-host" id="wheelHostStudio">
+                                <canvas
+                                    id="colorWheel"
+                                    width="320"
+                                    height="320"
+                                    data-i18n-aria="selector.canvasAria"
+                                    aria-label="Interactive HSV color selector. Left and right arrows adjust hue; up and down arrows adjust saturation."
+                                    aria-roledescription="2D color selector"
+                                    role="slider"
+                                    tabindex="0"
+                                    aria-valuemin="0"
+                                    aria-valuemax="360"
+                                    aria-valuenow="254"
+                                    aria-valuetext="254 degrees hue, 60% saturation, 84% value"
+                                ></canvas>
 
-                            <div class="brightness-control" id="brightnessControl">
-                                <label for="brightnessSlider">
-                                    <span data-i18n="selector.brightness">Brightness</span>
-                                    <output id="brightnessValue">84%</output>
-                                </label>
+                                <div class="brightness-control" id="brightnessControl">
+                                    <label for="brightnessSlider">
+                                        <span data-i18n="selector.brightness">Brightness</span>
+                                        <output id="brightnessValue">84%</output>
+                                    </label>
 
-                                <input
-                                    type="range"
-                                    id="brightnessSlider"
-                                    min="0"
-                                    max="100"
-                                    value="84"
-                                >
+                                    <input
+                                        type="range"
+                                        id="brightnessSlider"
+                                        min="0"
+                                        max="100"
+                                        value="84"
+                                    >
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="spectrum-corner-btn"
+                                id="basePickerBtn"
+                                aria-expanded="false"
+                                aria-controls="basePickerPopover"
+                                data-i18n-aria="base.button"
+                                data-i18n-title="base.button"
+                                aria-label="Spectrum picks"
+                                title="Spectrum picks"
+                            >
+                                <span class="rainbow-dot" aria-hidden="true"></span>
+                            </button>
+
+                            <div
+                                class="base-picker-popover"
+                                id="basePickerPopover"
+                                role="region"
+                                data-i18n-aria="base.regionAria"
+                                aria-label="Fixed base color picks"
+                                hidden
+                            >
+                                <div class="popover-header">
+                                    <span class="eyebrow" data-i18n="base.popoverTitle">BASE PICKS</span>
+                                    <button
+                                        type="button"
+                                        class="popover-close"
+                                        id="basePickerCloseBtn"
+                                        data-i18n-aria="base.closeAria"
+                                        aria-label="Close base color picks"
+                                    >
+                                        &times;
+                                    </button>
+                                </div>
+
+                                <div class="base-group">
+                                    <span class="base-group-label" data-i18n="base.primary">Primary</span>
+                                    <div class="base-swatch-row">
+                                        <button type="button" class="base-swatch" data-base-hex="#FF0000" style="--swatch: #FF0000" title="Red (#FF0000)" aria-label="Select primary Red"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#00FF00" style="--swatch: #00FF00" title="Green (#00FF00)" aria-label="Select primary Green"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#0000FF" style="--swatch: #0000FF" title="Blue (#0000FF)" aria-label="Select primary Blue"></button>
+                                    </div>
+                                </div>
+
+                                <div class="base-group">
+                                    <span class="base-group-label" data-i18n="base.secondary">Secondary</span>
+                                    <div class="base-swatch-row">
+                                        <button type="button" class="base-swatch" data-base-hex="#FFFF00" style="--swatch: #FFFF00" title="Yellow (#FFFF00)" aria-label="Select secondary Yellow"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#00FFFF" style="--swatch: #00FFFF" title="Cyan (#00FFFF)" aria-label="Select secondary Cyan"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#FF00FF" style="--swatch: #FF00FF" title="Magenta (#FF00FF)" aria-label="Select secondary Magenta"></button>
+                                    </div>
+                                </div>
+
+                                <div class="base-group">
+                                    <span class="base-group-label" data-i18n="base.tertiary">Tertiary</span>
+                                    <div class="base-swatch-row tertiary">
+                                        <button type="button" class="base-swatch" data-base-hex="#FF8000" style="--swatch: #FF8000" title="Orange (#FF8000)" aria-label="Select tertiary Orange"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#80FF00" style="--swatch: #80FF00" title="Chartreuse (#80FF00)" aria-label="Select tertiary Chartreuse"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#00FF80" style="--swatch: #00FF80" title="Spring Green (#00FF80)" aria-label="Select tertiary Spring Green"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#0080FF" style="--swatch: #0080FF" title="Azure (#0080FF)" aria-label="Select tertiary Azure"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#8000FF" style="--swatch: #8000FF" title="Violet (#8000FF)" aria-label="Select tertiary Violet"></button>
+                                        <button type="button" class="base-swatch" data-base-hex="#FF0080" style="--swatch: #FF0080" title="Rose (#FF0080)" aria-label="Select tertiary Rose"></button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -124,78 +192,6 @@
                         <div class="preview-information">
                             <span class="eyebrow" data-i18n="preview.currentColor">CURRENT COLOR</span>
                             <strong id="currentHex">#7656D6</strong>
-                        </div>
-                    </div>
-
-                    <div class="controls-panel base-picker-launcher">
-                        <div class="base-picker-row">
-                            <div>
-                                <span class="eyebrow" data-i18n="base.eyebrow">BASE COLOR PICKS</span>
-                                <p class="base-picker-copy" data-i18n="base.copy">Fixed primary, secondary &amp; tertiary swatches.</p>
-                            </div>
-
-                            <button
-                                type="button"
-                                class="picker-pill-btn"
-                                id="basePickerBtn"
-                                aria-expanded="false"
-                                aria-controls="basePickerPopover"
-                            >
-                                <span class="rainbow-dot" aria-hidden="true"></span>
-                                <span data-i18n="base.button">Spectrum picks</span>
-                            </button>
-                        </div>
-
-                        <div
-                            class="base-picker-popover"
-                            id="basePickerPopover"
-                            role="region"
-                            data-i18n-aria="base.regionAria"
-                            aria-label="Fixed base color picks"
-                            hidden
-                        >
-                            <div class="popover-header">
-                                <span class="eyebrow" data-i18n="base.popoverTitle">BASE PICKS</span>
-                                <button
-                                    type="button"
-                                    class="popover-close"
-                                    id="basePickerCloseBtn"
-                                    data-i18n-aria="base.closeAria"
-                                    aria-label="Close base color picks"
-                                >
-                                    &times;
-                                </button>
-                            </div>
-
-                            <div class="base-group">
-                                <span class="base-group-label" data-i18n="base.primary">Primary</span>
-                                <div class="base-swatch-row">
-                                    <button type="button" class="base-swatch" data-base-hex="#FF0000" style="--swatch: #FF0000" title="Red (#FF0000)" aria-label="Select primary Red"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#00FF00" style="--swatch: #00FF00" title="Green (#00FF00)" aria-label="Select primary Green"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#0000FF" style="--swatch: #0000FF" title="Blue (#0000FF)" aria-label="Select primary Blue"></button>
-                                </div>
-                            </div>
-
-                            <div class="base-group">
-                                <span class="base-group-label" data-i18n="base.secondary">Secondary</span>
-                                <div class="base-swatch-row">
-                                    <button type="button" class="base-swatch" data-base-hex="#FFFF00" style="--swatch: #FFFF00" title="Yellow (#FFFF00)" aria-label="Select secondary Yellow"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#00FFFF" style="--swatch: #00FFFF" title="Cyan (#00FFFF)" aria-label="Select secondary Cyan"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#FF00FF" style="--swatch: #FF00FF" title="Magenta (#FF00FF)" aria-label="Select secondary Magenta"></button>
-                                </div>
-                            </div>
-
-                            <div class="base-group">
-                                <span class="base-group-label" data-i18n="base.tertiary">Tertiary</span>
-                                <div class="base-swatch-row tertiary">
-                                    <button type="button" class="base-swatch" data-base-hex="#FF8000" style="--swatch: #FF8000" title="Orange (#FF8000)" aria-label="Select tertiary Orange"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#80FF00" style="--swatch: #80FF00" title="Chartreuse (#80FF00)" aria-label="Select tertiary Chartreuse"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#00FF80" style="--swatch: #00FF80" title="Spring Green (#00FF80)" aria-label="Select tertiary Spring Green"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#0080FF" style="--swatch: #0080FF" title="Azure (#0080FF)" aria-label="Select tertiary Azure"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#8000FF" style="--swatch: #8000FF" title="Violet (#8000FF)" aria-label="Select tertiary Violet"></button>
-                                    <button type="button" class="base-swatch" data-base-hex="#FF0080" style="--swatch: #FF0080" title="Rose (#FF0080)" aria-label="Select tertiary Rose"></button>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
@@ -637,12 +633,11 @@
             id="inspectorFab"
             aria-expanded="false"
             aria-controls="inspectorPanel"
+            data-i18n-aria="inspector.fabTitle"
             data-i18n-title="inspector.fabTitle"
+            aria-label="Open conversions and contrast inspector"
             title="Open conversions and contrast inspector"
-        >
-            <span class="fab-dot" id="fabColorDot" aria-hidden="true"></span>
-            <span data-i18n="inspector.fab">Data &amp; Contrast</span>
-        </button>
+        ></button>
     </div>
 
     <footer>
