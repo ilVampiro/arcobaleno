@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="i18n-pending">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <meta name="theme-color" content="#17191f">
     <meta name="description" content="Arcobaleno - Color exploration and harmony laboratory">
@@ -10,6 +10,21 @@
     <title>Arcobaleno — Color Laboratory</title>
 
     <link rel="stylesheet" href="style.css">
+    <script>
+        (function () {
+            var key = "arcobaleno:locale";
+            var locale = "es";
+            try {
+                var saved = localStorage.getItem(key);
+                if (saved === "en" || saved === "es") locale = saved;
+            } catch (_) {}
+            document.documentElement.lang = locale;
+            window.__ARCOBALENO_BOOT_LOCALE__ = locale;
+            window.setTimeout(function () {
+                document.documentElement.classList.remove("i18n-pending");
+            }, 400);
+        })();
+    </script>
     <script type="module" src="app.js"></script>
 </head>
 
