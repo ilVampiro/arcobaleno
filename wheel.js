@@ -27,13 +27,21 @@ export function drawMarker(targetCtx, x, y, dpr = 1) {
     targetCtx.stroke();
 }
 
+function computeEffectiveDpr() {
+    const rawDpr = window.devicePixelRatio || 1;
+    const isNarrow = typeof window.matchMedia === "function"
+        && window.matchMedia("(max-width: 600px)").matches;
+    const maxDpr = isNarrow ? 1.25 : 1.75;
+    return Math.min(rawDpr, maxDpr);
+}
+
 export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, getAnchorHue, onPick }) {
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) {
         throw new Error("Arcobaleno: Could not initialize the color wheel canvas.");
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = computeEffectiveDpr();
     const size = Math.round(baseSize * dpr);
     canvas.width = size;
     canvas.height = size;
@@ -45,21 +53,28 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
     const wheelCache = document.createElement("canvas");
     wheelCache.width = size;
     wheelCache.height = size;
-    const cacheCtx = wheelCache.getContext("2d");
+    const cacheCtx = wheelCache.getContext("2d", { alpha: true });
+
+    const ringCache = document.createElement("canvas");
+    ringCache.width = size;
+    ringCache.height = size;
+    const ringCtx = ringCache.getContext("2d", { alpha: true });
 
     const innerCache = document.createElement("canvas");
     innerCache.width = size;
     innerCache.height = size;
-    const innerCtx = innerCache.getContext("2d");
+    const innerCtx = innerCache.getContext("2d", { alpha: true });
 
     const pixelCount = size * size;
     const lutSector = new Float32Array(pixelCount);
     const lutSat = new Float32Array(pixelCount);
     const lutAlpha = new Uint8Array(pixelCount);
+    const wheelImageData = cacheCtx.createImageData(size, size);
 
     let shape = "wheel";
     let cachedBrightness = null;
     let cachedInnerHue = null;
+    let ringBuilt = false;
     let dragTarget = null;
     let rafId = 0;
 
@@ -91,8 +106,7 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
     }
 
     function buildWheel(brightnessValue) {
-        const image = cacheCtx.createImageData(size, size);
-        const pixels = image.data;
+        const pixels = wheelImageData.data;
         const value = clamp(brightnessValue, 0, 100) / 100;
 
         for (let i = 0; i < pixelCount; i++) {
@@ -125,30 +139,33 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
             pixels[base + 3] = alpha;
         }
 
-        cacheCtx.putImageData(image, 0, 0);
+        cacheCtx.putImageData(wheelImageData, 0, 0);
         cachedBrightness = brightnessValue;
     }
 
-    function drawHueRing(targetCtx) {
-        targetCtx.save();
-        targetCtx.beginPath();
-        targetCtx.arc(center, center, radius, 0, Math.PI * 2);
-        targetCtx.arc(center, center, ringInnerRadius, 0, Math.PI * 2, true);
-        targetCtx.clip();
+    function ensureRingCache() {
+        if (ringBuilt) return;
+        ringCtx.clearRect(0, 0, size, size);
+        ringCtx.save();
+        ringCtx.beginPath();
+        ringCtx.arc(center, center, radius, 0, Math.PI * 2);
+        ringCtx.arc(center, center, ringInnerRadius, 0, Math.PI * 2, true);
+        ringCtx.clip();
 
         for (let deg = 0; deg < 360; deg++) {
             const startAngle = ((deg - 0.6) - 90) * Math.PI / 180;
             const endAngle = ((deg + 0.6) - 90) * Math.PI / 180;
             const rgb = hsvToRgb(deg, 100, 100);
-            targetCtx.beginPath();
-            targetCtx.moveTo(center, center);
-            targetCtx.arc(center, center, radius + 1, startAngle, endAngle);
-            targetCtx.closePath();
-            targetCtx.fillStyle = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
-            targetCtx.fill();
+            ringCtx.beginPath();
+            ringCtx.moveTo(center, center);
+            ringCtx.arc(center, center, radius + 1, startAngle, endAngle);
+            ringCtx.closePath();
+            ringCtx.fillStyle = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+            ringCtx.fill();
         }
 
-        targetCtx.restore();
+        ringCtx.restore();
+        ringBuilt = true;
     }
 
     function getTriangleVertices() {
@@ -176,8 +193,9 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
     }
 
     function buildInnerCache(hueDeg, currentShape) {
+        ensureRingCache();
         innerCtx.clearRect(0, 0, size, size);
-        drawHueRing(innerCtx);
+        innerCtx.drawImage(ringCache, 0, 0);
 
         if (currentShape === "triangle") {
             const { hueVertex, whiteVertex, blackVertex } = getTriangleVertices();
@@ -254,7 +272,8 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
         ctx.clearRect(0, 0, size, size);
 
         if (shape === "wheel") {
-            const targetBrightness = isScrubbing() ? Math.round(hsv.v / 2) * 2 : hsv.v;
+            const step = isScrubbing() ? 4 : 1;
+            const targetBrightness = Math.round(hsv.v / step) * step;
             if (cachedBrightness !== targetBrightness) {
                 buildWheel(targetBrightness);
             }
@@ -378,6 +397,7 @@ export function createColorWheel({ canvas, baseSize = 320, getHsv, isScrubbing, 
     const stopDrag = () => {
         if (!dragTarget) return;
         dragTarget = null;
+        cachedBrightness = null;
         scheduleDraw();
     };
 
