@@ -162,6 +162,7 @@ const navButtons = Array.from(document.querySelectorAll("[data-view]"));
 const viewPanels = Array.from(document.querySelectorAll("[data-view-panel]"));
 const shapeButtons = Array.from(document.querySelectorAll("[data-wheel-shape]"));
 const exportOptionButtons = Array.from(document.querySelectorAll("[data-export-format]"));
+const cardExportButtons = Array.from(document.querySelectorAll("[data-export-source]"));
 
 // ==========================================
 // STATE & SUB-MODULES
@@ -172,6 +173,10 @@ let currentHSV = { h: 254, s: 60, v: 84 };
 let brightnessScrubbing = false;
 let scrubAnchorHue = null;
 let activeView = "studio";
+
+let activeExportTrigger = null;
+let activeExportSource = null; // null | { type: "indexed" } | { type: "section", key: string, label: string }
+const sectionColors = new Map();
 
 let imageLoaded = false;
 let imageDragging = false;
@@ -302,10 +307,35 @@ function setInspectorOpen(isOpen, { restoreFocus = false } = {}) {
     }
 }
 
-function setExportPopoverOpen(isOpen, { focusFirst = false } = {}) {
-    elements.exportFormatPopover.hidden = !isOpen;
-    elements.exportPaletteBtn.setAttribute("aria-expanded", String(isOpen));
-    if (isOpen && focusFirst && exportOptionButtons.length > 0) {
+function positionExportPopover(triggerEl) {
+    const rect = triggerEl.getBoundingClientRect();
+    const popoverWidth = Math.min(220, window.innerWidth - 32);
+    const left = clamp(rect.right - popoverWidth, 16, window.innerWidth - popoverWidth - 16);
+    const top = Math.min(rect.bottom + 8, window.innerHeight - 190);
+    elements.exportFormatPopover.style.left = `${left}px`;
+    elements.exportFormatPopover.style.top = `${Math.max(16, top)}px`;
+}
+
+function setExportPopoverOpen(isOpen, { trigger = null, source = null, focusFirst = false } = {}) {
+    if (activeExportTrigger) {
+        activeExportTrigger.setAttribute("aria-expanded", "false");
+    }
+
+    if (!isOpen) {
+        elements.exportFormatPopover.hidden = true;
+        activeExportTrigger = null;
+        activeExportSource = null;
+        return;
+    }
+
+    activeExportTrigger = trigger;
+    activeExportSource = source;
+    if (trigger) {
+        trigger.setAttribute("aria-expanded", "true");
+        positionExportPopover(trigger);
+    }
+    elements.exportFormatPopover.hidden = false;
+    if (focusFirst && exportOptionButtons.length > 0) {
         exportOptionButtons[0].focus();
     }
 }
@@ -329,7 +359,32 @@ elements.inspectorCloseBtn.addEventListener("click", () => {
 elements.exportPaletteBtn.addEventListener("click", event => {
     event.stopPropagation();
     if (paletteEditor.getColors().length === 0 || paletteEditor.isEditing()) return;
-    setExportPopoverOpen(elements.exportFormatPopover.hidden, { focusFirst: true });
+    const isSame = !elements.exportFormatPopover.hidden && activeExportTrigger === elements.exportPaletteBtn;
+    setExportPopoverOpen(!isSame, {
+        trigger: elements.exportPaletteBtn,
+        source: { type: "indexed" },
+        focusFirst: true
+    });
+});
+
+cardExportButtons.forEach(button => {
+    button.addEventListener("click", event => {
+        event.stopPropagation();
+        const key = button.dataset.exportSource;
+        const colors = sectionColors.get(key) || [];
+        if (colors.length === 0) return;
+
+        const isSame = !elements.exportFormatPopover.hidden && activeExportTrigger === button;
+        setExportPopoverOpen(!isSame, {
+            trigger: button,
+            source: {
+                type: "section",
+                key,
+                label: button.dataset.exportName || key
+            },
+            focusFirst: true
+        });
+    });
 });
 
 elements.exportFormatPopover.addEventListener("keydown", event => {
@@ -356,8 +411,9 @@ document.addEventListener("keydown", event => {
         return;
     }
     if (!elements.exportFormatPopover.hidden) {
+        const returnFocusTo = activeExportTrigger;
         setExportPopoverOpen(false);
-        elements.exportPaletteBtn.focus();
+        returnFocusTo?.focus();
         return;
     }
     if (!elements.basePickerPopover.hidden) {
@@ -373,7 +429,7 @@ document.addEventListener("click", event => {
     if (
         !elements.exportFormatPopover.hidden &&
         !elements.exportFormatPopover.contains(event.target) &&
-        !elements.exportPaletteBtn.contains(event.target)
+        !activeExportTrigger?.contains(event.target)
     ) {
         setExportPopoverOpen(false);
     }
@@ -394,6 +450,18 @@ document.addEventListener("click", event => {
         setInspectorOpen(false);
     }
 });
+
+window.addEventListener("resize", () => {
+    if (!elements.exportFormatPopover.hidden && activeExportTrigger) {
+        positionExportPopover(activeExportTrigger);
+    }
+});
+
+window.addEventListener("scroll", () => {
+    if (!elements.exportFormatPopover.hidden && activeExportTrigger) {
+        positionExportPopover(activeExportTrigger);
+    }
+}, { passive: true });
 
 // ==========================================
 // FIXED BASE COLOR PICKS & WHEEL SHAPE
@@ -669,18 +737,21 @@ function downloadBlob(blob, fileName) {
     URL.revokeObjectURL(url);
 }
 
-async function exportIndexedPalette(format) {
-    const colors = paletteEditor.getColors();
+async function exportPalette(format, source = activeExportSource) {
+    const isSection = source?.type === "section";
+    const colors = isSection ? (sectionColors.get(source.key) || []) : paletteEditor.getColors();
+    const paletteName = isSection ? `Arcobaleno ${source.label}` : loadedPaletteName;
     const count = colors.length;
     if (count === 0) return;
 
-    const slug = (loadedPaletteName || "arcobaleno")
+    const slug = (paletteName || "arcobaleno")
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "") || "arcobaleno";
 
     if (format === "png") {
-        const exportCanvas = buildPaletteExportCanvas(colors, 32, 16);
+        const cols = Math.min(count, 16);
+        const exportCanvas = buildPaletteExportCanvas(colors, 32, cols);
         const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
         if (!blob) return;
 
@@ -689,7 +760,7 @@ async function exportIndexedPalette(format) {
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
             try {
-                await navigator.share({ files: [file], title: `${loadedPaletteName} (${count})` });
+                await navigator.share({ files: [file], title: `${paletteName} (${count})` });
                 return;
             } catch (err) {
                 if (err && err.name === "AbortError") return;
@@ -705,15 +776,18 @@ async function exportIndexedPalette(format) {
     }
 
     if (format === "gpl") {
-        downloadBlob(new Blob([buildGplText(colors, loadedPaletteName)], { type: "text/plain;charset=utf-8" }), `${slug}-${count}.gpl`);
+        downloadBlob(new Blob([buildGplText(colors, paletteName)], { type: "text/plain;charset=utf-8" }), `${slug}-${count}.gpl`);
     }
 }
 
 exportOptionButtons.forEach(button => {
     button.addEventListener("click", async () => {
         const format = button.dataset.exportFormat;
+        const source = activeExportSource;
+        const focusTarget = activeExportTrigger;
         setExportPopoverOpen(false);
-        await exportIndexedPalette(format);
+        await exportPalette(format, source);
+        focusTarget?.focus();
     });
 });
 
@@ -722,6 +796,8 @@ exportOptionButtons.forEach(button => {
 // ==========================================
 
 function renderPalette(elementId, colors, unitKey = "harmonies.unit") {
+    sectionColors.set(elementId, colors);
+
     const container = document.getElementById(elementId);
     if (!container) return;
 
