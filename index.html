@@ -211,7 +211,10 @@
                     <article class="harmony-card">
                         <div class="harmony-heading">
                             <h3 data-i18n="tonal.tints">Tints</h3>
-                            <span>5 SWATCHES</span>
+                            <div class="harmony-meta">
+                                <span>5 SWATCHES</span>
+                                <button type="button" class="card-export-btn" data-export-source="tonalTints" data-export-name="Tints" data-i18n-aria="actions.export" data-i18n-title="actions.export" aria-label="Export" title="Export"></button>
+                            </div>
                         </div>
                         <div class="palette palette-scale" id="tonalTints"></div>
                     </article>
@@ -219,7 +222,10 @@
                     <article class="harmony-card">
                         <div class="harmony-heading">
                             <h3 data-i18n="tonal.shades">Shades</h3>
-                            <span>5 SWATCHES</span>
+                            <div class="harmony-meta">
+                                <span>5 SWATCHES</span>
+                                <button type="button" class="card-export-btn" data-export-source="tonalShades" data-export-name="Shades" data-i18n-aria="actions.export" data-i18n-title="actions.export" aria-label="Export" title="Export"></button>
+                            </div>
                         </div>
                         <div class="palette palette-scale" id="tonalShades"></div>
                     </article>
@@ -227,7 +233,10 @@
                     <article class="harmony-card">
                         <div class="harmony-heading">
                             <h3 data-i18n="tonal.lights">Lights</h3>
-                            <span>5 SWATCHES</span>
+                            <div class="harmony-meta">
+                                <span>5 SWATCHES</span>
+                                <button type="button" class="card-export-btn" data-export-source="tonalLights" data-export-name="Lights" data-i18n-aria="actions.export" data-i18n-title="actions.export" aria-label="Export" title="Export"></button>
+                            </div>
                         </div>
                         <div class="palette palette-scale" id="tonalLights"></div>
                     </article>
@@ -248,7 +257,10 @@
                     <article class="harmony-card">
                         <div class="harmony-heading">
                             <h3 data-i18n="harmonies.complementary">Complementary</h3>
-                            <span>6 COLORS</span>
+                            <div class="harmony-meta">
+                                <span>2 COLORS</span>
+                                <button type="button" class="card-export-btn" data-export-source="complementary" data-export-name="Complementary" data-i18n-aria="actions.export" data-i18n-title="actions.export" aria-label="Export" title="Export"></button>
+                            </div>
                         </div>
                         <div class="palette" id="complementary"></div>
                     </article>
@@ -256,7 +268,10 @@
                     <article class="harmony-card">
                         <div class="harmony-heading">
                             <h3 data-i18n="harmonies.analogous">Analogous</h3>
-                            <span>5 COLORS</span>
+                            <div class="harmony-meta">
+                                <span>3 COLORS</span>
+                                <button type="button" class="card-export-btn" data-export-source="analogous" data-export-name="Analogous" data-i18n-aria="actions.export" data-i18n-title="actions.export" aria-label="Export" title="Export"></button>
+                            </div>
                         </div>
                         <div class="palette" id="analogous"></div>
                     </article>
@@ -264,7 +279,10 @@
                     <article class="harmony-card">
                         <div class="harmony-heading">
                             <h3 data-i18n="harmonies.triadic">Triadic</h3>
-                            <span>6 COLORS</span>
+                            <div class="harmony-meta">
+                                <span>3 COLORS</span>
+                                <button type="button" class="card-export-btn" data-export-source="triadic" data-export-name="Triadic" data-i18n-aria="actions.export" data-i18n-title="actions.export" aria-label="Export" title="Export"></button>
+                            </div>
                         </div>
                         <div class="palette" id="triadic"></div>
                     </article>
@@ -272,7 +290,10 @@
                     <article class="harmony-card">
                         <div class="harmony-heading">
                             <h3 data-i18n="harmonies.splitComplementary">Split Complementary</h3>
-                            <span>6 COLORS</span>
+                            <div class="harmony-meta">
+                                <span>3 COLORS</span>
+                                <button type="button" class="card-export-btn" data-export-source="splitComplementary" data-export-name="Split Complementary" data-i18n-aria="actions.export" data-i18n-title="actions.export" aria-label="Export" title="Export"></button>
+                            </div>
                         </div>
                         <div class="palette" id="splitComplementary"></div>
                     </article>
@@ -280,7 +301,10 @@
                     <article class="harmony-card">
                         <div class="harmony-heading">
                             <h3 data-i18n="harmonies.tetradic">Tetradic</h3>
-                            <span>4 COLORS</span>
+                            <div class="harmony-meta">
+                                <span>4 COLORS</span>
+                                <button type="button" class="card-export-btn" data-export-source="tetradic" data-export-name="Tetradic" data-i18n-aria="actions.export" data-i18n-title="actions.export" aria-label="Export" title="Export"></button>
+                            </div>
                         </div>
                         <div class="palette" id="tetradic"></div>
                     </article>
@@ -373,28 +397,6 @@
                             >
                                 Export
                             </button>
-
-                            <div
-                                class="export-popover"
-                                id="exportFormatPopover"
-                                role="menu"
-                                data-i18n-aria="export.menuAria"
-                                aria-label="Choose palette export format"
-                                hidden
-                            >
-                                <button type="button" class="export-option" role="menuitem" data-export-format="png">
-                                    <strong>PNG</strong>
-                                    <span data-i18n="export.pngSub">Swatch grid image</span>
-                                </button>
-                                <button type="button" class="export-option" role="menuitem" data-export-format="act">
-                                    <strong>ACT</strong>
-                                    <span data-i18n="export.actSub">Adobe Color Table</span>
-                                </button>
-                                <button type="button" class="export-option" role="menuitem" data-export-format="gpl">
-                                    <strong>GPL</strong>
-                                    <span data-i18n="export.gplSub">GIMP Palette text</span>
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -492,6 +494,29 @@
         </div>
 
     </main>
+
+    <!-- SHARED EXPORT FORMAT POPOVER -->
+    <div
+        class="export-popover"
+        id="exportFormatPopover"
+        role="menu"
+        data-i18n-aria="export.menuAria"
+        aria-label="Choose palette export format"
+        hidden
+    >
+        <button type="button" class="export-option" role="menuitem" data-export-format="png">
+            <strong>PNG</strong>
+            <span data-i18n="export.pngSub">Swatch grid image</span>
+        </button>
+        <button type="button" class="export-option" role="menuitem" data-export-format="act">
+            <strong>ACT</strong>
+            <span data-i18n="export.actSub">Adobe Color Table</span>
+        </button>
+        <button type="button" class="export-option" role="menuitem" data-export-format="gpl">
+            <strong>GPL</strong>
+            <span data-i18n="export.gplSub">GIMP Palette text</span>
+        </button>
+    </div>
 
     <!-- FLOATING INSPECTOR (CONVERSIONS + CONTRAST) -->
     <div class="floating-inspector">
