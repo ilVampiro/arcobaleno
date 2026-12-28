@@ -153,6 +153,10 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         redoStack.push([...draftColors]);
         draftColors = undoStack.pop();
         selectedIndices = new Set(Array.from(selectedIndices).filter(i => i < draftColors.length));
+        if (selectedIndices.size === 1) {
+            const idx = Array.from(selectedIndices)[0];
+            onSelectColor(draftColors[idx]);
+        }
         updateToolbar();
         renderGrid();
     }
@@ -163,6 +167,10 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         undoStack.push([...draftColors]);
         draftColors = redoStack.pop();
         selectedIndices = new Set(Array.from(selectedIndices).filter(i => i < draftColors.length));
+        if (selectedIndices.size === 1) {
+            const idx = Array.from(selectedIndices)[0];
+            onSelectColor(draftColors[idx]);
+        }
         updateToolbar();
         renderGrid();
     }
@@ -205,6 +213,7 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
 
         moveArmed = false;
         pushUndo();
+        captureToolSnapshot();
         updateToolbar();
 
         if (mode === "replace" && selectedIndices.size === 1) {
@@ -219,7 +228,6 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         }
 
         activeTool = mode === "tone" ? "tone-batch" : "replace-batch";
-        captureToolSnapshot();
         onMountWheel("studio");
 
         elements.driftHueSlider.value = "0";
@@ -244,10 +252,14 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
     }
 
     function closeTool({ restoreDraft = false } = {}) {
+        const wasSingleReplace = activeTool === "replace-single";
+        let restoredHex = null;
+
         if (restoreDraft && toolSnapshot) {
             toolSnapshot.forEach((origHex, idx) => {
                 if (idx >= 0 && idx < draftColors.length) {
                     draftColors[idx] = origHex;
+                    if (wasSingleReplace) restoredHex = origHex;
                 }
             });
             patchSwatchStyles(draftColors);
@@ -258,6 +270,10 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         elements.paletteToolPopover.hidden = true;
         elements.driftControls.hidden = true;
         onMountWheel("studio");
+
+        if (restoredHex) {
+            onSelectColor(restoredHex);
+        }
     }
 
     function renderGrid() {
