@@ -39,6 +39,9 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Generate app icons
+        run: npm run build:icons
+
       - name: Sync Capacitor
         run: npx cap sync android
 
