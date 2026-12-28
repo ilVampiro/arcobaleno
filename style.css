@@ -64,6 +64,9 @@ body {
     margin: 0;
     background: var(--background);
     color: var(--text);
+    min-height: 100dvh;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
 }
 
 button,
@@ -88,7 +91,7 @@ button,
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 20px 5%;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 5% 20px;
     background: var(--surface-low);
     border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
     flex-wrap: wrap;
@@ -160,7 +163,7 @@ footer {
 .app-container {
     max-width: 1150px;
     margin: 44px auto;
-    padding: 0 24px 104px;
+    padding: 0 24px calc(128px + env(safe-area-inset-bottom, 0px));
 }
 
 section {
@@ -997,8 +1000,8 @@ input[type="range"] {
 
 .floating-inspector {
     position: fixed;
-    right: max(20px, env(safe-area-inset-right));
-    bottom: max(20px, env(safe-area-inset-bottom));
+    right: calc(20px + env(safe-area-inset-right, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     z-index: 100;
     display: flex;
     flex-direction: column;
@@ -1037,7 +1040,7 @@ input[type="range"] {
 }
 
 .inspector-panel {
-    width: min(360px, calc(100vw - 32px));
+    width: min(360px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
     max-height: min(90dvh, 780px);
     display: flex;
     flex-direction: column;
@@ -1160,10 +1163,32 @@ input[type="range"] {
     font-variant-numeric: tabular-nums;
 }
 
+/* STATUS NOTICE (EXPORT / ERRORS) */
+
+.app-notice {
+    position: fixed;
+    left: calc(16px + env(safe-area-inset-left, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    max-width: min(420px, calc(100vw - 124px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    z-index: 95;
+    padding: 11px 14px;
+    border-radius: 16px;
+    background: var(--surface-highest);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+}
+
+.app-notice.is-error {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
 /* FOOTER */
 
 footer {
-    padding: 25px 5%;
+    padding: 25px 5% calc(25px + env(safe-area-inset-bottom, 0px));
     background: var(--surface-low);
     border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
     display: flex;
@@ -1206,7 +1231,7 @@ footer {
 
     .app-container {
         margin-top: 30px;
-        padding: 0 16px 112px;
+        padding: 0 16px calc(132px + env(safe-area-inset-bottom, 0px));
     }
 
     .base-picker-popover {
@@ -1231,8 +1256,8 @@ footer {
     }
 
     .floating-inspector {
-        right: max(12px, env(safe-area-inset-right));
-        bottom: max(12px, env(safe-area-inset-bottom));
+        right: calc(12px + env(safe-area-inset-right, 0px));
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     }
 
     .inspector-panel {
