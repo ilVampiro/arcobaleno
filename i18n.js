@@ -1,6 +1,6 @@
 /*
  * Arcobaleno - Internationalization (i18n)
- * Version 0.3.2
+ * Version 0.3.3
  */
 
 const STORAGE_KEY = "arcobaleno:locale";
@@ -70,6 +70,7 @@ const locales = {
         "palettes.canvasAria": "Image color picker. Click, drag, or use arrow keys to sample a pixel color.",
         "palettes.emptyDefault": "Load a local image, .act table, or .gpl palette to inspect colors.",
         "palettes.loadedFile": "Loaded \"{name}\"",
+        "palettes.loadError": "Could not read that file.",
         "palettes.chooseFile": "Choose file",
         "palettes.clear": "Clear",
         "palettes.indexedTitle": "Indexed {count}-color palette",
@@ -93,6 +94,8 @@ const locales = {
         "export.pngSub": "Swatch grid image",
         "export.actSub": "Adobe Color Table",
         "export.gplSub": "GIMP Palette text",
+        "export.savedNative": "Saved {name} to {folder}",
+        "export.saveFailed": "Could not save file on device",
 
         // Palette Editor
         "editor.statusDefault": "{count} selected (drag to reorder)",
@@ -215,6 +218,7 @@ const locales = {
         "palettes.canvasAria": "Selector de color en imagen. Clic, arrastra o usa las flechas para muestrear.",
         "palettes.emptyDefault": "Carga una imagen local, tabla .act o paleta .gpl para inspeccionar colores.",
         "palettes.loadedFile": "Cargado \"{name}\"",
+        "palettes.loadError": "No se pudo leer ese archivo.",
         "palettes.chooseFile": "Elegir archivo",
         "palettes.clear": "Limpiar",
         "palettes.indexedTitle": "Paleta indexada de {count} colores",
@@ -237,6 +241,8 @@ const locales = {
         "export.pngSub": "Cuadrícula de muestras",
         "export.actSub": "Tabla de color de Adobe",
         "export.gplSub": "Texto de paleta GIMP",
+        "export.savedNative": "Guardado {name} en {folder}",
+        "export.saveFailed": "No se pudo guardar el archivo en el dispositivo",
 
         "editor.statusDefault": "{count} seleccionados (arrastra para reordenar)",
         "editor.statusMoveArmed": "{count} seleccionados — clic en una muestra para mover aquí",
