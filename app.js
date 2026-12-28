@@ -71,34 +71,24 @@ function setInvalid(input, isInvalid) {
     input.setAttribute("aria-invalid", isInvalid ? "true" : "false");
 }
 
-function isCapacitorNative() {
-    return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+function isCapacitorAndroidNative() {
+    const cap = window.Capacitor;
+    if (!cap || typeof cap.isNativePlatform !== "function" || !cap.isNativePlatform()) {
+        return false;
+    }
+    return typeof cap.getPlatform === "function" ? cap.getPlatform() === "android" : true;
 }
 
-async function resolveCapacitorPlugins() {
-    const globalPlugins = window.Capacitor?.Plugins;
-    let Filesystem = globalPlugins?.Filesystem ?? null;
-    let Share = globalPlugins?.Share ?? null;
+async function resolveFilesystemPlugin() {
+    const globalFs = window.Capacitor?.Plugins?.Filesystem ?? null;
+    if (globalFs) return globalFs;
 
-    if (!Filesystem) {
-        try {
-            const mod = await import("@capacitor/filesystem");
-            Filesystem = mod.Filesystem;
-        } catch {
-            // Unavailable in non-bundled browser builds
-        }
+    try {
+        const mod = await import("@capacitor/filesystem");
+        return mod.Filesystem ?? null;
+    } catch {
+        return null;
     }
-
-    if (!Share) {
-        try {
-            const mod = await import("@capacitor/share");
-            Share = mod.Share;
-        } catch {
-            // Unavailable in non-bundled browser builds
-        }
-    }
-
-    return { Filesystem, Share };
 }
 
 function uint8ToBase64(bytes) {
@@ -114,6 +104,46 @@ function uint8ToBase64(bytes) {
 async function blobToBase64(blob) {
     const buffer = await blob.arrayBuffer();
     return uint8ToBase64(new Uint8Array(buffer));
+}
+
+function readSafeInsets() {
+    const probe = document.createElement("div");
+    probe.style.cssText =
+        "position:fixed;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);" +
+        "bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);pointer-events:none;";
+    document.body.appendChild(probe);
+    const r = probe.getBoundingClientRect();
+    probe.remove();
+    return {
+        top: Math.max(0, r.top),
+        right: Math.max(0, window.innerWidth - r.right),
+        bottom: Math.max(0, window.innerHeight - r.bottom),
+        left: Math.max(0, r.left)
+    };
+}
+
+let noticeTimer = 0;
+let noticeEl = null;
+
+function showStatusNotice(message, { isError = false, duration = 3200 } = {}) {
+    if (!noticeEl) {
+        noticeEl = document.createElement("div");
+        noticeEl.className = "app-notice";
+        noticeEl.setAttribute("role", "status");
+        noticeEl.setAttribute("aria-live", "polite");
+        noticeEl.hidden = true;
+        document.body.appendChild(noticeEl);
+    }
+
+    noticeEl.textContent = message;
+    noticeEl.classList.toggle("is-error", isError);
+    noticeEl.hidden = false;
+
+    if (noticeTimer) window.clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(() => {
+        noticeEl.hidden = true;
+        noticeTimer = 0;
+    }, duration);
 }
 
 // ==========================================
@@ -353,12 +383,17 @@ function setInspectorOpen(isOpen, { restoreFocus = false } = {}) {
 }
 
 function positionExportPopover(triggerEl) {
+    const insets = readSafeInsets();
+    const pad = 16;
     const rect = triggerEl.getBoundingClientRect();
-    const popoverWidth = Math.min(220, window.innerWidth - 32);
-    const left = clamp(rect.right - popoverWidth, 16, window.innerWidth - popoverWidth - 16);
-    const top = Math.min(rect.bottom + 8, window.innerHeight - 190);
+    const popoverWidth = Math.min(220, window.innerWidth - insets.left - insets.right - pad * 2);
+    const minLeft = insets.left + pad;
+    const maxLeft = window.innerWidth - insets.right - pad - popoverWidth;
+    const left = clamp(rect.right - popoverWidth, minLeft, Math.max(minLeft, maxLeft));
+    const maxTop = window.innerHeight - insets.bottom - pad - 190;
+    const top = clamp(rect.bottom + 8, insets.top + pad, Math.max(insets.top + pad, maxTop));
     elements.exportFormatPopover.style.left = `${left}px`;
-    elements.exportFormatPopover.style.top = `${Math.max(16, top)}px`;
+    elements.exportFormatPopover.style.top = `${top}px`;
 }
 
 function setExportPopoverOpen(isOpen, { trigger = null, source = null, focusFirst = false } = {}) {
@@ -583,16 +618,23 @@ async function loadPaletteFile(file) {
     let colors = [];
     let name = baseName;
 
-    if (ext === "act") {
-        colors = parseActPalette(await file.arrayBuffer());
-    } else if (ext === "gpl") {
-        const parsed = parseGplPalette(await file.text(), baseName);
-        colors = parsed.colors;
-        name = parsed.name;
+    try {
+        if (ext === "act") {
+            colors = parseActPalette(await file.arrayBuffer());
+        } else if (ext === "gpl") {
+            const parsed = parseGplPalette(await file.text(), baseName);
+            colors = parsed.colors;
+            name = parsed.name;
+        }
+    } catch (err) {
+        console.error(`Arcobaleno: Failed to read ${file.name}.`, err);
+        showStatusNotice(t("palettes.loadError"), { isError: true });
+        return;
     }
 
     if (colors.length === 0) {
         console.error(`Arcobaleno: No colors found in ${file.name}.`);
+        showStatusNotice(t("palettes.loadError"), { isError: true });
         return;
     }
 
@@ -663,6 +705,7 @@ function loadLocalImage(file) {
     img.onerror = () => {
         URL.revokeObjectURL(objectUrl);
         console.error("Arcobaleno: Failed to load image.");
+        showStatusNotice(t("palettes.loadError"), { isError: true });
     };
 
     img.src = objectUrl;
@@ -768,7 +811,7 @@ imageCanvas.addEventListener("keydown", event => {
 });
 
 // ==========================================
-// EXPORT (WEB + CAPACITOR NATIVE)
+// EXPORT (WEB + CAPACITOR ANDROID NATIVE)
 // ==========================================
 
 function downloadBlob(blob, fileName) {
@@ -782,45 +825,72 @@ function downloadBlob(blob, fileName) {
     URL.revokeObjectURL(url);
 }
 
-async function exportNativeCapacitor(blob, fileName, mimeType, title) {
-    const { Filesystem, Share } = await resolveCapacitorPlugins();
-    if (!Filesystem || !Share) {
-        return false;
+function splitFileName(fileName) {
+    const dot = fileName.lastIndexOf(".");
+    if (dot <= 0) return { base: fileName, ext: "" };
+    return { base: fileName.slice(0, dot), ext: fileName.slice(dot) };
+}
+
+async function findAvailableFileName(Filesystem, directory, folder, fileName) {
+    const { base, ext } = splitFileName(fileName);
+    let candidate = fileName;
+
+    for (let i = 1; i <= 999; i++) {
+        const fullPath = folder ? `${folder}/${candidate}` : candidate;
+        try {
+            await Filesystem.stat({ path: fullPath, directory });
+            candidate = `${base} (${i})${ext}`;
+        } catch {
+            return { candidate, fullPath };
+        }
     }
 
+    const fallback = `${base}-${Date.now()}${ext}`;
+    return {
+        candidate: fallback,
+        fullPath: folder ? `${folder}/${fallback}` : fallback
+    };
+}
+
+async function exportNativeAndroidFile(blob, fileName) {
+    const Filesystem = await resolveFilesystemPlugin();
+    if (!Filesystem) return null;
+
+    const directory = "DOCUMENTS";
+    const folder = "Arcobaleno";
     const base64Data = await blobToBase64(blob);
-    const path = `arcobaleno-exports/${fileName}`;
+
+    try {
+        await Filesystem.mkdir({ path: folder, directory, recursive: true });
+    } catch {
+        // Folder may already exist
+    }
+
+    const { candidate, fullPath } = await findAvailableFileName(Filesystem, directory, folder, fileName);
 
     await Filesystem.writeFile({
-        path,
+        path: fullPath,
         data: base64Data,
-        directory: "CACHE",
+        directory,
         recursive: true
     });
 
-    const uriResult = await Filesystem.getUri({
-        path,
-        directory: "CACHE"
-    });
-
-    await Share.share({
-        title,
-        text: fileName,
-        files: [uriResult.uri],
-        dialogTitle: title
-    });
-
-    return true;
+    return { directory, path: fullPath, fileName: candidate };
 }
 
 async function deliverExportBlob(blob, fileName, mimeType, title) {
-    if (isCapacitorNative()) {
+    if (isCapacitorAndroidNative()) {
         try {
-            const handled = await exportNativeCapacitor(blob, fileName, mimeType, title);
-            if (handled) return;
+            const saved = await exportNativeAndroidFile(blob, fileName);
+            if (saved) {
+                showStatusNotice(t("export.savedNative", { name: saved.fileName, folder: "Documents/Arcobaleno" }));
+                return;
+            }
         } catch (err) {
             if (err && err.name === "AbortError") return;
-            console.error("Capacitor export failed, falling back to Web Share/download:", err);
+            console.error("Capacitor native save failed:", err);
+            showStatusNotice(t("export.saveFailed"), { isError: true });
+            return;
         }
     }
 
