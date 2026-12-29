@@ -944,7 +944,7 @@ input[type="range"] {
 
 .indexed-palette-grid {
     display: grid;
-    grid-template-columns: repeat(16, minmax(0, 1fr));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 3px;
     border-radius: 0;
     overflow: hidden;
@@ -1176,7 +1176,9 @@ input[type="range"] {
     background: var(--surface-highest);
     border: 1px solid var(--border);
     color: var(--text);
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
     font-size: 12px;
+    line-height: 1.4;
     box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
 }
 
