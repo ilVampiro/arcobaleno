@@ -26,7 +26,7 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
     let selectedIndices = new Set();
     let lastSelectedIndex = null;
     let moveArmed = false;
-    let activeTool = null; // null | "replace-single" | "replace-batch" | "tone-batch"
+    let activeTool = null; // null | "replace-single" | "tone-batch"
     let toolSnapshot = null; // Map<index, hex>
     let undoStack = [];
     let redoStack = [];
@@ -48,6 +48,7 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
     function updateToolbar() {
         const count = selectedIndices.size;
         const hasSelection = count > 0;
+        const singleSelected = count === 1;
 
         if (moveArmed) {
             elements.paletteEditStatus.textContent = t("editor.statusMoveArmed", { count });
@@ -55,8 +56,9 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
             elements.paletteEditStatus.textContent = t("editor.statusDefault", { count });
         }
 
-        elements.editReplaceBtn.disabled = !hasSelection;
-        elements.editReplaceBtn.textContent = count > 1 ? t("editor.shiftDrift") : t("editor.replace");
+        elements.editReplaceBtn.hidden = !singleSelected;
+        elements.editReplaceBtn.disabled = !singleSelected;
+        elements.editReplaceBtn.textContent = t("editor.replace");
         elements.editMoveBtn.disabled = !hasSelection;
         elements.editMoveBtn.classList.toggle("active", moveArmed);
         elements.editToneBtn.disabled = !hasSelection;
@@ -211,12 +213,14 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
     function openTool(mode) {
         if (selectedIndices.size === 0) return;
 
+        if (mode === "replace" && selectedIndices.size !== 1) return;
+
         moveArmed = false;
         pushUndo();
         captureToolSnapshot();
         updateToolbar();
 
-        if (mode === "replace" && selectedIndices.size === 1) {
+        if (mode === "replace") {
             activeTool = "replace-single";
             elements.driftControls.hidden = true;
             elements.paletteToolTitle.textContent = t("editor.toolReplaceSingle");
@@ -227,7 +231,7 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
             return;
         }
 
-        activeTool = mode === "tone" ? "tone-batch" : "replace-batch";
+        activeTool = "tone-batch";
         onMountWheel("studio");
 
         elements.driftHueSlider.value = "0";
@@ -237,15 +241,10 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         elements.driftSatValue.textContent = "0%";
         elements.driftLightValue.textContent = "0%";
 
-        if (activeTool === "tone-batch") {
-            elements.paletteToolTitle.textContent = t("editor.toolToneBatch", { count: selectedIndices.size });
-            elements.driftHueSlider.closest(".drift-row").hidden = true;
-            elements.driftSatSlider.closest(".drift-row").hidden = true;
-        } else {
-            elements.paletteToolTitle.textContent = t("editor.toolReplaceBatch", { count: selectedIndices.size });
-            elements.driftHueSlider.closest(".drift-row").hidden = false;
-            elements.driftSatSlider.closest(".drift-row").hidden = false;
-        }
+        elements.paletteToolTitle.textContent = t("editor.toolReplaceBatch", { count: selectedIndices.size });
+        elements.driftHueSlider.closest(".drift-row").hidden = false;
+        elements.driftSatSlider.closest(".drift-row").hidden = false;
+        elements.driftLightSlider.closest(".drift-row").hidden = false;
 
         elements.driftControls.hidden = false;
         elements.paletteToolPopover.hidden = false;
