@@ -49,6 +49,7 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         const count = selectedIndices.size;
         const hasSelection = count > 0;
         const singleSelected = count === 1;
+        const isReplacingSingle = activeTool === "replace-single" && singleSelected;
 
         if (moveArmed) {
             elements.paletteEditStatus.textContent = t("editor.statusMoveArmed", { count });
@@ -58,7 +59,8 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
 
         elements.editReplaceBtn.hidden = !singleSelected;
         elements.editReplaceBtn.disabled = !singleSelected;
-        elements.editReplaceBtn.textContent = t("editor.replace");
+        elements.editReplaceBtn.textContent = isReplacingSingle ? t("editor.accept") : t("editor.replace");
+        elements.editReplaceBtn.classList.toggle("active", isReplacingSingle);
         elements.editMoveBtn.disabled = !hasSelection;
         elements.editMoveBtn.classList.toggle("active", moveArmed);
         elements.editToneBtn.disabled = !hasSelection;
@@ -213,15 +215,22 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
     function openTool(mode) {
         if (selectedIndices.size === 0) return;
 
-        if (mode === "replace" && selectedIndices.size !== 1) return;
+        if (mode === "replace") {
+            if (activeTool === "replace-single") {
+                closeTool({ restoreDraft: false });
+                updateToolbar();
+                return;
+            }
+            if (selectedIndices.size !== 1) return;
+        }
 
         moveArmed = false;
         pushUndo();
         captureToolSnapshot();
-        updateToolbar();
 
         if (mode === "replace") {
             activeTool = "replace-single";
+            updateToolbar();
             elements.driftControls.hidden = true;
             elements.paletteToolTitle.textContent = t("editor.toolReplaceSingle");
             const idx = Array.from(selectedIndices)[0];
@@ -232,6 +241,7 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         }
 
         activeTool = "tone-batch";
+        updateToolbar();
         onMountWheel("studio");
 
         elements.driftHueSlider.value = "0";
@@ -269,6 +279,7 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         elements.paletteToolPopover.hidden = true;
         elements.driftControls.hidden = true;
         onMountWheel("studio");
+        updateToolbar();
 
         if (restoredHex) {
             onSelectColor(restoredHex);
@@ -500,7 +511,7 @@ export function createPaletteEditor({ elements, onSelectColor, onMountWheel }) {
         updateToolbar();
     });
 
-    elements.paletteToolCloseBtn.addEventListener("click", () => closeTool({ restoreDraft: false }));
+    elements.paletteToolCloseBtn.addEventListener("click", () => closeTool({ restoreDraft: true }));
     elements.driftHueSlider.addEventListener("input", applyDrifts);
     elements.driftSatSlider.addEventListener("input", applyDrifts);
     elements.driftLightSlider.addEventListener("input", applyDrifts);
