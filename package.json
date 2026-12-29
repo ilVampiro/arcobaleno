@@ -1,7 +1,7 @@
 
 {
   "name": "arcobaleno",
-  "version": "1.0.0-beta",
+  "version": "1.0.0",
   "private": true,
   "description": "Arcobaleno color engine",
   "scripts": {
@@ -16,6 +16,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.0.0",
-    "@capacitor/assets": "^1.0.0"
+    "@capacitor/assets": "^4.0.0"
   }
 }
