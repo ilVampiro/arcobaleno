@@ -1,6 +1,6 @@
 /*
  * Arcobaleno - Internationalization (i18n)
- * Version 0.3.3
+ * Version 0.3.4
  */
 
 const STORAGE_KEY = "arcobaleno:locale";
@@ -103,6 +103,7 @@ const locales = {
         "editor.selectAll": "Select all",
         "editor.clearSel": "Clear selection",
         "editor.replace": "Replace",
+        "editor.accept": "Accept",
         "editor.shiftDrift": "Shift drift",
         "editor.move": "Move",
         "editor.tone": "Tone",
@@ -249,6 +250,7 @@ const locales = {
         "editor.selectAll": "Seleccionar todo",
         "editor.clearSel": "Limpiar selección",
         "editor.replace": "Reemplazar",
+        "editor.accept": "Aceptar",
         "editor.shiftDrift": "Desplazar",
         "editor.move": "Mover",
         "editor.tone": "Tono",
