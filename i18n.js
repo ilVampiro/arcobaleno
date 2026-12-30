@@ -17,6 +17,7 @@ const locales = {
         "nav.studio": "Color Studio",
         "nav.palettes": "Palettes",
         "nav.reference": "Reference",
+        "nav.information": "Information",
 
         // Studio
         "studio.title": "Color explorer",
@@ -121,9 +122,24 @@ const locales = {
         "editor.driftSat": "Saturation drift",
         "editor.driftLight": "Tone / Lightness drift",
 
-        // Reference
+        // Reference (3D OBJ shading tool)
         "ref.title": "Reference",
-        "ref.subtitle": "Color representations, contrast ratios, and navigation shortcuts.",
+        "ref.subtitle": "Load a custom OBJ figure, rotate it, and adjust light direction and shadow spread.",
+        "ref.canvasAria": "3D OBJ shading reference viewport. Drag to rotate the model.",
+        "ref.loadObj": "Load OBJ",
+        "ref.reset": "Reset",
+        "ref.loadedObj": "Loaded {name} ({count} triangles)",
+        "ref.loadError": "Could not parse that OBJ file.",
+        "ref.controlsTitle": "Shading & Lighting Controls",
+        "ref.yaw": "Model yaw",
+        "ref.pitch": "Model pitch",
+        "ref.azimuth": "Light azimuth",
+        "ref.elevation": "Light elevation",
+        "ref.shadowSize": "Shadow size / spread",
+
+        // Information (moved from Reference)
+        "info.title": "Information",
+        "info.subtitle": "Color representations, contrast ratios, and navigation shortcuts.",
         "ref.spacesTitle": "Color Spaces",
         "ref.spacesHexRgb": "HEX / RGB:",
         "ref.spacesHexRgbDesc": "sRGB display channels (0–255).",
@@ -170,6 +186,7 @@ const locales = {
         "nav.studio": "Estudio de color",
         "nav.palettes": "Paletas",
         "nav.reference": "Referencia",
+        "nav.information": "Información",
 
         "studio.title": "Explorador de color",
         "studio.subtitle": "Selecciona, inspecciona y manipula colores.",
@@ -269,7 +286,21 @@ const locales = {
         "editor.driftLight": "Deriva de tono / luminosidad",
 
         "ref.title": "Referencia",
-        "ref.subtitle": "Representaciones de color, contrastes y atajos de navegación.",
+        "ref.subtitle": "Carga una figura OBJ, rótala y ajusta la dirección de luz y la amplitud de sombra.",
+        "ref.canvasAria": "Visor 3D OBJ de referencia de sombreado. Arrastra para rotar el modelo.",
+        "ref.loadObj": "Cargar OBJ",
+        "ref.reset": "Reiniciar",
+        "ref.loadedObj": "Cargado {name} ({count} triángulos)",
+        "ref.loadError": "No se pudo leer ese archivo OBJ.",
+        "ref.controlsTitle": "Controles de luz y sombreado",
+        "ref.yaw": "Rotación horizontal",
+        "ref.pitch": "Inclinación vertical",
+        "ref.azimuth": "Azimut de luz",
+        "ref.elevation": "Elevación de luz",
+        "ref.shadowSize": "Tamaño / difusión de sombra",
+
+        "info.title": "Información",
+        "info.subtitle": "Representaciones de color, contrastes y atajos de navegación.",
         "ref.spacesTitle": "Espacios de color",
         "ref.spacesHexRgb": "HEX / RGB:",
         "ref.spacesHexRgbDesc": "Canales sRGB de pantalla (0–255).",
