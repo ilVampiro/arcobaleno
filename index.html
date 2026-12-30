@@ -46,6 +46,9 @@
             <button type="button" class="nav-item" data-view="reference" data-i18n="nav.reference" aria-current="false">
                 Reference
             </button>
+            <button type="button" class="nav-item" data-view="information" data-i18n="nav.information" aria-current="false">
+                Information
+            </button>
         </nav>
     </header>
 
@@ -471,14 +474,87 @@
 
         </div>
 
-        <!-- VIEW 3: REFERENCE -->
+        <!-- VIEW 3: REFERENCE (3D OBJ SHADING TOOL) -->
         <div id="view-reference" data-view-panel="reference" hidden>
 
             <section class="reference-section">
                 <div class="section-heading">
                     <div>
                         <h2 data-i18n="ref.title">Reference</h2>
-                        <p data-i18n="ref.subtitle">Color representations, contrast ratios, and navigation shortcuts.</p>
+                        <p data-i18n="ref.subtitle">Load a custom OBJ figure, rotate it, and adjust light direction and shadow spread.</p>
+                    </div>
+                </div>
+
+                <div class="ref-3d-layout">
+                    <article class="harmony-card ref-stage-card">
+                        <canvas
+                            id="objViewerCanvas"
+                            class="obj-viewer-canvas"
+                            width="420"
+                            height="340"
+                            data-i18n-aria="ref.canvasAria"
+                            aria-label="3D OBJ shading reference viewport. Drag to rotate the model."
+                        ></canvas>
+                        <div class="ref-stage-footer">
+                            <span id="objModelStatus" class="eyebrow">Default bust</span>
+                            <div class="ref-file-actions">
+                                <input type="file" id="objUploadInput" accept=".obj,text/plain" hidden>
+                                <button type="button" class="action-button" id="chooseObjBtn" data-i18n="ref.loadObj">
+                                    Load OBJ
+                                </button>
+                                <button type="button" class="action-button secondary" id="resetObjBtn" data-i18n="ref.reset">
+                                    Reset
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="harmony-card ref-controls-card">
+                        <h3 data-i18n="ref.controlsTitle">Shading &amp; Lighting Controls</h3>
+
+                        <label class="drift-row" for="objYawSlider">
+                            <span data-i18n="ref.yaw">Model yaw</span>
+                            <output id="objYawValue">0°</output>
+                            <input type="range" id="objYawSlider" min="-180" max="180" value="0">
+                        </label>
+
+                        <label class="drift-row" for="objPitchSlider">
+                            <span data-i18n="ref.pitch">Model pitch</span>
+                            <output id="objPitchValue">0°</output>
+                            <input type="range" id="objPitchSlider" min="-85" max="85" value="0">
+                        </label>
+
+                        <label class="drift-row" for="lightAzimuthSlider">
+                            <span data-i18n="ref.azimuth">Light azimuth</span>
+                            <output id="lightAzimuthValue">35°</output>
+                            <input type="range" id="lightAzimuthSlider" min="-180" max="180" value="35">
+                        </label>
+
+                        <label class="drift-row" for="lightElevationSlider">
+                            <span data-i18n="ref.elevation">Light elevation</span>
+                            <output id="lightElevationValue">45°</output>
+                            <input type="range" id="lightElevationSlider" min="5" max="90" value="45">
+                        </label>
+
+                        <label class="drift-row" for="shadowSizeSlider">
+                            <span data-i18n="ref.shadowSize">Shadow size / spread</span>
+                            <output id="shadowSizeValue">100%</output>
+                            <input type="range" id="shadowSizeSlider" min="40" max="200" value="100">
+                        </label>
+                    </article>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- VIEW 4: INFORMATION (MOVED FROM REFERENCE) -->
+        <div id="view-information" data-view-panel="information" hidden>
+
+            <section class="information-section">
+                <div class="section-heading">
+                    <div>
+                        <h2 data-i18n="info.title">Information</h2>
+                        <p data-i18n="info.subtitle">Color representations, contrast ratios, and navigation shortcuts.</p>
                     </div>
                 </div>
 
