@@ -24,6 +24,7 @@ import {
     buildGplText
 } from "./quantize.js";
 import { createPaletteEditor } from "./palette-editor.js";
+import { createShadingViewer } from "./3Dengine.js";
 
 // ==========================================
 // STORAGE & UTILITIES
@@ -346,6 +347,8 @@ function setActiveView(viewName, { syncHash = true } = {}) {
         wheelController.scheduleDraw();
     } else if (targetView === "palettes" && imageLoaded) {
         drawImagePicker();
+    } else if (targetView === "reference") {
+        shadingViewer?.scheduleRender();
     }
 
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -356,7 +359,7 @@ navButtons.forEach(button => {
 });
 
 window.addEventListener("hashchange", () => {
-    const match = window.location.hash.match(/^#view=(studio|palettes|reference)$/);
+    const match = window.location.hash.match(/^#view=(studio|palettes|reference|information)$/);
     if (match) setActiveView(match[1], { syncHash: false });
 });
 
@@ -759,7 +762,6 @@ elements.imageUploadInput.addEventListener("change", event => {
 });
 elements.clearImageBtn.addEventListener("click", clearLoadedImage);
 
-// Drag-and-drop file loading
 elements.imagePickerPanel.addEventListener("dragover", event => {
     event.preventDefault();
     elements.imagePickerPanel.classList.add("is-dragover");
@@ -1200,6 +1202,48 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 });
 
 // ==========================================
+// 3D SHADING REFERENCE VIEWER
+// ==========================================
+
+const objViewerCanvas = document.getElementById("objViewerCanvas");
+const objUploadInput = document.getElementById("objUploadInput");
+const chooseObjBtn = document.getElementById("chooseObjBtn");
+const resetObjBtn = document.getElementById("resetObjBtn");
+
+const shadingViewer = objViewerCanvas
+    ? createShadingViewer({
+        canvas: objViewerCanvas,
+        yawSlider: document.getElementById("objYawSlider"),
+        yawOutput: document.getElementById("objYawValue"),
+        pitchSlider: document.getElementById("objPitchSlider"),
+        pitchOutput: document.getElementById("objPitchValue"),
+        azimuthSlider: document.getElementById("lightAzimuthSlider"),
+        azimuthOutput: document.getElementById("lightAzimuthValue"),
+        elevationSlider: document.getElementById("lightElevationSlider"),
+        elevationOutput: document.getElementById("lightElevationValue"),
+        shadowSizeSlider: document.getElementById("shadowSizeSlider"),
+        shadowSizeOutput: document.getElementById("shadowSizeValue"),
+        resetBtn: resetObjBtn,
+        statusEl: document.getElementById("objModelStatus"),
+        onStatus(name, triCount) {
+            showStatusNotice(t("ref.loadedObj", { name, count: triCount }));
+        }
+    })
+    : null;
+
+chooseObjBtn?.addEventListener("click", () => objUploadInput?.click());
+objUploadInput?.addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    if (!file || !shadingViewer) return;
+    try {
+        await shadingViewer.loadObjFile(file);
+    } catch (err) {
+        console.error("OBJ load failed:", err);
+        showStatusNotice(t("ref.loadError"), { isError: true });
+    }
+});
+
+// ==========================================
 // INITIALIZE APPLICATION
 // ==========================================
 
@@ -1207,5 +1251,5 @@ setLocale(readStoredLocale(), { persist: false });
 setWheelShape(readPref("wheelShape", "wheel"));
 updateColor(INITIAL_HEX);
 
-const initialHashMatch = window.location.hash.match(/^#view=(studio|palettes|reference)$/);
+const initialHashMatch = window.location.hash.match(/^#view=(studio|palettes|reference|information)$/);
 setActiveView(initialHashMatch ? initialHashMatch[1] : "studio", { syncHash: false });
