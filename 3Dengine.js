@@ -1,30 +1,11 @@
 /*
- * Arcobaleno - 3D Shading Reference Engine
+ * Arcobaleno - 3D Shading Reference Engine (Three.js / WebGL)
  */
+
+import * as THREE from "three";
 
 function clamp(value, min, max) {
     return Math.min(Math.max(value, min), max);
-}
-
-function normalize3(x, y, z) {
-    const len = Math.hypot(x, y, z) || 1;
-    return [x / len, y / len, z / len];
-}
-
-function sub3(a, b) {
-    return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
-function cross3(a, b) {
-    return [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0]
-    ];
-}
-
-function dot3(a, b) {
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
 function parseObjIndex(token, length) {
@@ -34,6 +15,10 @@ function parseObjIndex(token, length) {
     return raw > 0 ? raw - 1 : length + raw;
 }
 
+/**
+ * Parse a simple OBJ (vertices + faces) and return a ready-to-use BufferGeometry.
+ * Centers and normalizes the model into a unit-ish bounding sphere.
+ */
 export function parseObjText(text) {
     const positions = [];
     const triangles = [];
@@ -50,33 +35,36 @@ export function parseObjText(text) {
                 const y = Number(parts[1]);
                 const z = Number(parts[2]);
                 if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
-                    positions.push([x, y, z]);
+                    positions.push(x, y, z);
                 }
             }
         } else if (line.startsWith("f ")) {
             const tokens = line.slice(2).trim().split(/\s+/);
             const indices = [];
             for (const tok of tokens) {
-                const idx = parseObjIndex(tok, positions.length);
-                if (idx >= 0 && idx < positions.length) {
+                const idx = parseObjIndex(tok, positions.length / 3);
+                if (idx >= 0 && idx < positions.length / 3) {
                     indices.push(idx);
                 }
             }
+            // Fan triangulation
             for (let i = 1; i + 1 < indices.length; i++) {
-                triangles.push([indices[0], indices[i], indices[i + 1]]);
+                triangles.push(indices[0], indices[i], indices[i + 1]);
             }
         }
     }
 
-    if (positions.length === 0 || triangles.length === 0) {
+    const vertexCount = positions.length / 3;
+    if (vertexCount === 0 || triangles.length === 0) {
         throw new Error("OBJ file contains no valid vertices or faces.");
     }
 
-    // Center and normalize to [-1, 1] bounding sphere
+    // Compute bounding box
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
-    for (const [x, y, z] of positions) {
+    for (let i = 0; i < positions.length; i += 3) {
+        const x = positions[i], y = positions[i + 1], z = positions[i + 2];
         if (x < minX) minX = x;
         if (y < minY) minY = y;
         if (z < minZ) minZ = z;
@@ -88,46 +76,71 @@ export function parseObjText(text) {
     const cx = (minX + maxX) * 0.5;
     const cy = (minY + maxY) * 0.5;
     const cz = (minZ + maxZ) * 0.5;
-    const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ) || 1;
+    const span = Math.max(maxX - minX, maxY - minY, maxZ - maxZ) || 1;
     const scale = 1.7 / span;
 
-    const verts = positions.map(([x, y, z]) => [
-        (x - cx) * scale,
-        (y - cy) * scale,
-        (z - cz) * scale
-    ]);
-
-    // Accumulate smooth vertex normals
-    const accum = verts.map(() => [0, 0, 0]);
-    for (const [i0, i1, i2] of triangles) {
-        const v0 = verts[i0];
-        const v1 = verts[i1];
-        const v2 = verts[i2];
-        const n = cross3(sub3(v1, v0), sub3(v2, v0));
-        for (const idx of (i0, i1, i2 ? [i0, i1, i2] : [])) {
-            accum[idx][0] += n[0];
-            accum[idx][1] += n[1];
-            accum[idx][2] += n[2];
-        }
+    // Center + scale
+    for (let i = 0; i < positions.length; i += 3) {
+        positions[i]     = (positions[i]     - cx) * scale;
+        positions[i + 1] = (positions[i + 1] - cy) * scale;
+        positions[i + 2] = (positions[i + 2] - cz) * scale;
     }
 
-    const normals = accum.map(([x, y, z]) => normalize3(x, y, z));
-    return { verts, normals, triangles };
+    // Smooth normals via face accumulation
+    const normals = new Float32Array(positions.length);
+    const tmpA = new THREE.Vector3();
+    const tmpB = new THREE.Vector3();
+    const tmpC = new THREE.Vector3();
+    const faceN = new THREE.Vector3();
+
+    for (let i = 0; i < triangles.length; i += 3) {
+        const i0 = triangles[i] * 3;
+        const i1 = triangles[i + 1] * 3;
+        const i2 = triangles[i + 2] * 3;
+
+        tmpA.fromArray(positions, i0);
+        tmpB.fromArray(positions, i1);
+        tmpC.fromArray(positions, i2);
+
+        faceN.subVectors(tmpB, tmpA).cross(tmpC.clone().sub(tmpA)).normalize();
+
+        normals[i0]     += faceN.x; normals[i0 + 1] += faceN.y; normals[i0 + 2] += faceN.z;
+        normals[i1]     += faceN.x; normals[i1 + 1] += faceN.y; normals[i1 + 2] += faceN.z;
+        normals[i2]     += faceN.x; normals[i2 + 1] += faceN.y; normals[i2 + 2] += faceN.z;
+    }
+
+    // Normalize accumulated normals
+    for (let i = 0; i < normals.length; i += 3) {
+        const len = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
+        normals[i]     /= len;
+        normals[i + 1] /= len;
+        normals[i + 2] /= len;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setIndex(triangles);
+    geometry.computeBoundingSphere();
+
+    return geometry;
 }
 
-function createFigureBustMesh() {
-    const verts = [];
+/**
+ * Procedural stylized figure bust (same silhouette as the old software renderer).
+ */
+function createFigureBustGeometry() {
+    const positions = [];
     const normals = [];
-    const triangles = [];
+    const indices = [];
 
     const rings = 22;
     const segments = 28;
 
     for (let r = 0; r <= rings; r++) {
-        const v = r / rings; // 0 = base, 1 = crown
+        const v = r / rings;
         const y = -0.85 + v * 1.72;
 
-        // Stylized figure bust profile (shoulders -> neck -> jaw -> cranium)
         let rx = 0.25;
         let rz = 0.22;
         if (v < 0.32) {
@@ -151,7 +164,6 @@ function createFigureBustMesh() {
             const cosT = Math.cos(theta);
             const sinT = Math.sin(theta);
 
-            // Subtle brow & nose bridge cues for value study
             let zOffset = 0;
             if (v > 0.58 && v < 0.78 && cosT > 0.4) {
                 const nose = Math.exp(-Math.pow((v - 0.67) / 0.045, 2)) * Math.pow((cosT - 0.4) / 0.6, 2);
@@ -160,8 +172,14 @@ function createFigureBustMesh() {
 
             const x = cosT * rx;
             const z = sinT * rz + zOffset;
-            verts.push([x, y, z]);
-            normals.push(normalize3(cosT / Math.max(0.15, rx), (v - 0.55) * 0.35, sinT / Math.max(0.15, rz)));
+            positions.push(x, y, z);
+
+            // Approximate smooth normal
+            const nx = cosT / Math.max(0.15, rx);
+            const ny = (v - 0.55) * 0.35;
+            const nz = sinT / Math.max(0.15, rz);
+            const len = Math.hypot(nx, ny, nz) || 1;
+            normals.push(nx / len, ny / len, nz / len);
         }
     }
 
@@ -172,25 +190,18 @@ function createFigureBustMesh() {
             const b = a + 1;
             const c = a + stride;
             const d = c + 1;
-            triangles.push([a, c, b]);
-            triangles.push([b, c, d]);
+            indices.push(a, c, b);
+            indices.push(b, c, d);
         }
     }
 
-    return { verts, normals, triangles };
-}
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setIndex(indices);
+    geometry.computeBoundingSphere();
 
-function rotatePoint(p, yawRad, pitchRad) {
-    const cy = Math.cos(yawRad), sy = Math.sin(yawRad);
-    const cp = Math.cos(pitchRad), sp = Math.sin(pitchRad);
-
-    const x1 = p[0] * cy + p[2] * sy;
-    const z1 = -p[0] * sy + p[2] * cy;
-
-    const y2 = p[1] * cp - z1 * sp;
-    const z2 = p[1] * sp + z1 * cp;
-
-    return [x1, y2, z2];
+    return geometry;
 }
 
 export function createShadingViewer({
@@ -209,15 +220,92 @@ export function createShadingViewer({
     statusEl,
     onStatus
 }) {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
+    if (!canvas) return null;
 
-    let mesh = createFigureBustMesh();
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    let rafId = 0;
+    // ---------- Renderer ----------
+    const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance"
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+    // ---------- Scene ----------
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x100f15);
+
+    // ---------- Camera ----------
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+    camera.position.set(0, 0.15, 3.55);
+
+    // ---------- Lights ----------
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.26);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff5ee, 1.15);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1536, 1536);
+    dirLight.shadow.bias = -0.0008;
+    dirLight.shadow.normalBias = 0.025;
+
+    // Shadow camera tightly fitted to the normalized model
+    const shadowCam = dirLight.shadow.camera;
+    shadowCam.near = 0.5;
+    shadowCam.far = 12;
+    shadowCam.left = -2.2;
+    shadowCam.right = 2.2;
+    shadowCam.top = 2.2;
+    shadowCam.bottom = -2.2;
+    shadowCam.updateProjectionMatrix();
+
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    // Soft fill from the opposite side
+    const fillLight = new THREE.DirectionalLight(0xb0c4de, 0.22);
+    fillLight.position.set(-2.5, 1.2, -1.8);
+    scene.add(fillLight);
+
+    // ---------- Floor (receives shadow) ----------
+    const floorMat = new THREE.ShadowMaterial({ opacity: 0.42 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.95;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // ---------- Model ----------
+    const modelGroup = new THREE.Group();
+    scene.add(modelGroup);
+
+    const clayMaterial = new THREE.MeshLambertMaterial({
+        color: 0xc9c5d0,
+        emissive: 0x000000
+    });
+
+    let currentMesh = null;
+
+    function setGeometry(geometry) {
+        if (currentMesh) {
+            modelGroup.remove(currentMesh);
+            currentMesh.geometry.dispose();
+            currentMesh = null;
+        }
+
+        currentMesh = new THREE.Mesh(geometry, clayMaterial);
+        currentMesh.castShadow = true;
+        currentMesh.receiveShadow = true;
+        modelGroup.add(currentMesh);
+    }
+
+    // Default bust
+    setGeometry(createFigureBustGeometry());
+
+    // ---------- State helpers ----------
     function getState() {
         return {
             yawDeg: Number(yawSlider.value) || 0,
@@ -237,189 +325,83 @@ export function createShadingViewer({
         shadowSizeOutput.textContent = `${Math.round(s.shadowSize)}%`;
     }
 
-    function render() {
-        syncLabels();
+    function updateLightAndShading() {
+        const s = getState();
+        const azRad = (s.azimuthDeg * Math.PI) / 180;
+        const elRad = (s.elevationDeg * Math.PI) / 180;
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dist = 4.2;
+        dirLight.position.set(
+            Math.cos(elRad) * Math.sin(azRad) * dist,
+            Math.sin(elRad) * dist,
+            Math.cos(elRad) * Math.cos(azRad) * dist
+        );
+        dirLight.target.position.set(0, 0.1, 0);
+        dirLight.target.updateMatrixWorld();
+
+        // Map shadow-size slider → ambient vs key balance + softness feel
+        const soft = clamp((s.shadowSize - 40) / 160, 0, 1);
+        ambientLight.intensity = 0.18 + soft * 0.28;
+        dirLight.intensity = 1.35 - soft * 0.45;
+
+        // Slightly enlarge the shadow camera when the user wants a bigger/softer shadow
+        const extent = 1.9 + soft * 0.9;
+        shadowCam.left = -extent;
+        shadowCam.right = extent;
+        shadowCam.top = extent;
+        shadowCam.bottom = -extent;
+        shadowCam.updateProjectionMatrix();
+    }
+
+    function updateModelRotation() {
+        const s = getState();
+        modelGroup.rotation.order = "YXZ";
+        modelGroup.rotation.y = (s.yawDeg * Math.PI) / 180;
+        modelGroup.rotation.x = (s.pitchDeg * Math.PI) / 180;
+    }
+
+    // ---------- Resize / DPR ----------
+    function updateSize() {
         const cssW = canvas.clientWidth || 420;
         const cssH = canvas.clientHeight || 340;
-        const targetW = Math.round(cssW * dpr);
-        const targetH = Math.round(cssH * dpr);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-            canvas.width = targetW;
-            canvas.height = targetH;
+        const w = Math.round(cssW * dpr);
+        const h = Math.round(cssH * dpr);
+
+        if (canvas.width !== w || canvas.height !== h) {
+            renderer.setSize(cssW, cssH, false); // false = don't touch CSS size
+            camera.aspect = cssW / cssH;
+            camera.updateProjectionMatrix();
         }
+    }
 
-        const state = getState();
-        const yawRad = (state.yawDeg * Math.PI) / 180;
-        const pitchRad = (state.pitchDeg * Math.PI) / 180;
-        const azRad = (state.azimuthDeg * Math.PI) / 180;
-        const elRad = (state.elevationDeg * Math.PI) / 180;
+    // ---------- Render loop ----------
+    let rafId = 0;
+    let needsRender = true;
 
-        const lightDir = normalize3(
-            Math.cos(elRad) * Math.sin(azRad),
-            Math.sin(elRad),
-            Math.cos(elRad) * Math.cos(azRad)
-        );
+    function render() {
+        rafId = 0;
+        needsRender = false;
 
-        ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, cssW, cssH);
+        syncLabels();
+        updateSize();
+        updateLightAndShading();
+        updateModelRotation();
 
-        // Backdrop
-        const bg = ctx.createLinearGradient(0, 0, 0, cssH);
-        bg.addColorStop(0, "#191821");
-        bg.addColorStop(1, "#100f15");
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, cssW, cssH);
-
-        const fov = 3.2;
-        const camDist = 3.6;
-        const scale = Math.min(cssW, cssH) * 0.42;
-        const centerX = cssW * 0.5;
-        const centerY = cssH * 0.54;
-
-        // Projected cast shadow on floor plane (y = -0.95)
-        const shadowScale = state.shadowSize / 100;
-        const shadowOffsetX = -lightDir[0] * 0.65 * shadowScale * scale;
-        const shadowOffsetY = (0.36 + Math.max(0.08, 1 - lightDir[1]) * 0.25) * scale;
-        const shadowRadiusX = cssW * 0.24 * shadowScale;
-        const shadowRadiusY = cssH * 0.065 * Math.sqrt(shadowScale);
-
-        ctx.save();
-        ctx.translate(centerX + shadowOffsetX, centerY + cssH * 0.31 + shadowOffsetY * 0.15);
-        const shadowGrad = ctx.createRadialGradient(0, 0, shadowRadiusX * 0.1, 0, 0, shadowRadiusX);
-        shadowGrad.addColorStop(0, "rgba(0, 0, 0, 0.68)");
-        shadowGrad.addColorStop(0.65, "rgba(0, 0, 0, 0.28)");
-        shadowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = shadowGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, shadowRadiusX, shadowRadiusY, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        // Transform vertices & normals
-        const tVerts = new Array(mesh.verts.length);
-        const tNormals = new Array(mesh.normals.length);
-        for (let i = 0; i < mesh.verts.length; i++) {
-            tVerts[i] = rotatePoint(mesh.verts[i], yawRad, pitchRad);
-            tNormals[i] = normalize3(...rotatePoint(mesh.normals[i], yawRad, pitchRad));
-        }
-
-        // Painter's sort triangles by average depth
-        const drawList = [];
-        for (const [i0, i1, i2] of mesh.triangles) {
-            const v0 = tVerts[i0];
-            const v1 = tVerts[i1];
-            const v2 = tVerts[i2];
-            const avgZ = (v0[2] + v1[2] + v2[2]) / 3;
-
-            const n0 = tNormals[i0];
-            const n1 = tNormals[i1];
-            const n2 = tNormals[i2];
-            const fn = normalize3(
-                (n0[0] + n1[0] + n2[0]) / 3,
-                (n0[1] + n1[1] + n2[1]) / 3,
-                (n0[2] + n1[2] + n2[2]) / 3
-            );
-
-            // Backface cull
-            const viewDir = normalize3(0, 0, 1);
-            if (dot3(fn, viewDir) <= -0.12) continue;
-
-            drawList.push({ avgZ, v0, v1, v2, fn });
-        }
-
-        drawList.sort((a, b) => a.avgZ - b.avgZ);
-
-        // Soft ambient + directional clay shading
-        const shadowSoftness = clamp((state.shadowSize - 40) / 160, 0, 1);
-        const ambient = 0.14 + shadowSoftness * 0.14;
-
-        for (const tri of drawList) {
-            const ndotl = Math.max(0, dot3(tri.fn, lightDir));
-            const diffuse = Math.pow(ndotl, 1.0 - shadowSoftness * 0.35) * (1 - ambient);
-            const shade = clamp(Math.round((ambient + diffuse) * 238), 18, 246);
-
-            const p0 = [
-                centerX + (tri.v0[0] / (camDist - tri.v0[2]) * fov) * scale,
-                centerY - (tri.v0[1] / (camDist - tri.v0[2]) * fov) * scale
-            ];
-            const p1 = [
-                centerX + (tri.v1[0] / (camDist - tri.v1[2]) * fov) * scale,
-                centerY - (tri.v1[1] / (camDist - tri.v1[2]) * fov) * scale
-            ];
-            const p2 = [
-                centerX + (tri.v2[0] / (camDist - tri.v2[2]) * fov) * scale,
-                centerY - (tri.v2[1] / (camDist - tri.v2[2]) * fov) * scale
-            ];
-
-            ctx.beginPath();
-            ctx.moveTo(p0[0], p0[1]);
-            ctx.lineTo(p1[0], p1[1]);
-            ctx.lineTo(p2[0], p2[1]);
-            ctx.closePath();
-            ctx.fillStyle = `rgb(${shade}, ${shade}, ${Math.min(255, shade + 4)})`;
-            ctx.fill();
-        }
-
-        // Light direction indicator gizmo in top-right corner
-        const gx = cssW - 44;
-        const gy = 44;
-        const gr = 24;
-        ctx.strokeStyle = "rgba(230, 225, 236, 0.25)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-        ctx.stroke();
-
-        const lx = gx + lightDir[0] * gr;
-        const ly = gy - lightDir[1] * gr;
-        ctx.beginPath();
-        ctx.moveTo(gx, gy);
-        ctx.lineTo(lx, ly);
-        ctx.strokeStyle = "#d0bcff";
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(lx, ly, 5, 0, Math.PI * 2);
-        ctx.fillStyle = "#eaddff";
-        ctx.fill();
-
-        ctx.restore();
+        renderer.render(scene, camera);
     }
 
     function scheduleRender() {
+        needsRender = true;
         if (rafId) return;
-        rafId = requestAnimationFrame(() => {
-            rafId = 0;
-            render();
-        });
+        rafId = requestAnimationFrame(render);
     }
 
-    async function loadObjFile(file) {
-        if (!file) return;
-        const text = await file.text();
-        mesh = parseObjText(text);
-        if (statusEl) statusEl.textContent = `${file.name} (${mesh.triangles.length} tris)`;
-        onStatus?.(file.name, mesh.triangles.length);
-        scheduleRender();
-    }
-
-    function reset() {
-        yawSlider.value = "0";
-        pitchSlider.value = "0";
-        azimuthSlider.value = "35";
-        elevationSlider.value = "45";
-        shadowSizeSlider.value = "100";
-        scheduleRender();
-    }
-
-    [yawSlider, pitchSlider, azimuthSlider, elevationSlider, shadowSizeSlider].forEach(el => {
-        el.addEventListener("input", scheduleRender);
-    });
-    resetBtn?.addEventListener("click", reset);
+    // ---------- Interaction (drag to rotate) ----------
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
 
     canvas.addEventListener("pointerdown", e => {
         dragging = true;
@@ -437,6 +419,7 @@ export function createShadingViewer({
 
         const nextYaw = (((Number(yawSlider.value) + dx * 0.6 + 180) % 360) + 360) % 360 - 180;
         const nextPitch = clamp(Number(pitchSlider.value) + dy * 0.5, -85, 85);
+
         yawSlider.value = String(Math.round(nextYaw));
         pitchSlider.value = String(Math.round(nextPitch));
         scheduleRender();
@@ -446,10 +429,49 @@ export function createShadingViewer({
     canvas.addEventListener("pointerup", stopDrag);
     canvas.addEventListener("pointercancel", stopDrag);
 
+    // ---------- Slider listeners ----------
+    [yawSlider, pitchSlider, azimuthSlider, elevationSlider, shadowSizeSlider].forEach(el => {
+        el?.addEventListener("input", scheduleRender);
+    });
+
+    // ---------- Public API ----------
+    async function loadObjFile(file) {
+        if (!file) return;
+        const text = await file.text();
+        const geometry = parseObjText(text);
+        setGeometry(geometry);
+
+        const triCount = geometry.index ? geometry.index.count / 3 : geometry.attributes.position.count / 3;
+        if (statusEl) statusEl.textContent = `${file.name} (${Math.round(triCount)} tris)`;
+        onStatus?.(file.name, Math.round(triCount));
+        scheduleRender();
+    }
+
+    function reset() {
+        yawSlider.value = "0";
+        pitchSlider.value = "0";
+        azimuthSlider.value = "35";
+        elevationSlider.value = "45";
+        shadowSizeSlider.value = "100";
+        scheduleRender();
+    }
+
+    resetBtn?.addEventListener("click", reset);
     window.addEventListener("resize", scheduleRender, { passive: true });
 
-    if (statusEl) statusEl.textContent = `Default bust (${mesh.triangles.length} tris)`;
+    // Initial status + first frame
+    if (statusEl) {
+        const triCount = currentMesh.geometry.index
+            ? currentMesh.geometry.index.count / 3
+            : currentMesh.geometry.attributes.position.count / 3;
+        statusEl.textContent = `Default bust (${Math.round(triCount)} tris)`;
+    }
+
     scheduleRender();
 
-    return { loadObjFile, reset, scheduleRender };
+    return {
+        loadObjFile,
+        reset,
+        scheduleRender
+    };
 }
