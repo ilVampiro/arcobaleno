@@ -486,21 +486,48 @@
                 </div>
 
                 <div class="ref-3d-layout">
-                    <article class="harmony-card ref-stage-card">
-                        <canvas
-                            id="objViewerCanvas"
-                            class="obj-viewer-canvas"
-                            width="420"
-                            height="340"
-                            data-i18n-aria="ref.canvasAria"
-                            aria-label="3D OBJ shading reference viewport. Drag to rotate the model."
-                        ></canvas>
+                    <article class="harmony-card ref-stage-card" id="refStageCard">
+                        <div class="ref-viewport-wrap">
+                            <canvas
+                                id="objViewerCanvas"
+                                class="obj-viewer-canvas"
+                                width="420"
+                                height="340"
+                                tabindex="0"
+                                data-i18n-aria="ref.canvasAria"
+                                aria-label="3D OBJ shading reference viewport. Drag to rotate, Shift or right-drag to pan, scroll to zoom."
+                            ></canvas>
+
+                            <div
+                                class="light-joystick"
+                                id="lightJoystickPad"
+                                role="application"
+                                aria-label="Light direction joystick. Drag to aim key light."
+                                title="Drag to aim light direction"
+                            >
+                                <span class="joystick-ring"></span>
+                                <span class="joystick-arrow" id="lightJoystickArrow"></span>
+                                <span class="joystick-knob" id="lightJoystickKnob"></span>
+                            </div>
+                        </div>
+
+                        <div class="ref-preset-bar" aria-label="Camera presets">
+                            <button type="button" class="edit-chip-btn" data-camera-preset="front">Front</button>
+                            <button type="button" class="edit-chip-btn" data-camera-preset="threeQuarter">3/4</button>
+                            <button type="button" class="edit-chip-btn" data-camera-preset="profile">Profile</button>
+                            <button type="button" class="edit-chip-btn" data-camera-preset="top">Top</button>
+                            <button type="button" class="edit-chip-btn" id="fitObjBtn">Fit</button>
+                        </div>
+
                         <div class="ref-stage-footer">
                             <span id="objModelStatus" class="eyebrow">Default bust</span>
                             <div class="ref-file-actions">
                                 <input type="file" id="objUploadInput" accept=".obj,text/plain" hidden>
                                 <button type="button" class="action-button" id="chooseObjBtn" data-i18n="ref.loadObj">
                                     Load OBJ
+                                </button>
+                                <button type="button" class="action-button secondary" id="snapshotObjBtn">
+                                    Snapshot
                                 </button>
                                 <button type="button" class="action-button secondary" id="resetObjBtn" data-i18n="ref.reset">
                                     Reset
@@ -512,6 +539,14 @@
                     <article class="harmony-card ref-controls-card">
                         <h3 data-i18n="ref.controlsTitle">Shading &amp; Lighting Controls</h3>
 
+                        <div class="ref-preset-bar" aria-label="Lighting presets">
+                            <button type="button" class="edit-chip-btn" data-light-preset="studio">Studio</button>
+                            <button type="button" class="edit-chip-btn" data-light-preset="rembrandt">Rembrandt</button>
+                            <button type="button" class="edit-chip-btn" data-light-preset="top">Top</button>
+                            <button type="button" class="edit-chip-btn" data-light-preset="rim">Rim</button>
+                            <button type="button" class="edit-chip-btn" data-light-preset="flat">Flat</button>
+                        </div>
+
                         <label class="drift-row" for="objYawSlider">
                             <span data-i18n="ref.yaw">Model yaw</span>
                             <output id="objYawValue">0°</output>
@@ -522,6 +557,12 @@
                             <span data-i18n="ref.pitch">Model pitch</span>
                             <output id="objPitchValue">0°</output>
                             <input type="range" id="objPitchSlider" min="-85" max="85" value="0">
+                        </label>
+
+                        <label class="drift-row" for="objZoomSlider">
+                            <span>Camera zoom</span>
+                            <output id="objZoomValue">50%</output>
+                            <input type="range" id="objZoomSlider" min="0" max="100" value="50">
                         </label>
 
                         <label class="drift-row" for="lightAzimuthSlider">
@@ -541,6 +582,40 @@
                             <output id="shadowSizeValue">100%</output>
                             <input type="range" id="shadowSizeSlider" min="40" max="200" value="100">
                         </label>
+
+                        <label class="drift-row" for="fillLightSlider">
+                            <span>Fill intensity</span>
+                            <output id="fillLightValue">25%</output>
+                            <input type="range" id="fillLightSlider" min="0" max="100" value="25">
+                        </label>
+
+                        <label class="ref-select-row" for="objMaterialSelect">
+                            <span>Material</span>
+                            <select id="objMaterialSelect">
+                                <option value="clay">Clay</option>
+                                <option value="chalk">Chalk</option>
+                                <option value="satin">Satin</option>
+                            </select>
+                        </label>
+
+                        <div class="ref-toggle-grid">
+                            <label class="ref-toggle">
+                                <input type="checkbox" id="objPaletteTintToggle">
+                                <span>Palette tint</span>
+                            </label>
+                            <label class="ref-toggle">
+                                <input type="checkbox" id="objValueCheckToggle">
+                                <span>Value check</span>
+                            </label>
+                            <label class="ref-toggle">
+                                <input type="checkbox" id="objContactShadowToggle" checked>
+                                <span>Contact shadow</span>
+                            </label>
+                            <label class="ref-toggle">
+                                <input type="checkbox" id="objTurntableToggle">
+                                <span>Turntable</span>
+                            </label>
+                        </div>
                     </article>
                 </div>
             </section>
