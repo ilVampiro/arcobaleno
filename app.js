@@ -348,7 +348,7 @@ function setActiveView(viewName, { syncHash = true } = {}) {
     } else if (targetView === "palettes" && imageLoaded) {
         drawImagePicker();
     } else if (targetView === "reference") {
-        shadingViewer?.scheduleRender();
+        shadingViewer?.scheduleRender({ size: true });
     }
 
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -389,11 +389,13 @@ function positionExportPopover(triggerEl) {
     const insets = readSafeInsets();
     const pad = 16;
     const rect = triggerEl.getBoundingClientRect();
+    const popoverRect = elements.exportFormatPopover.getBoundingClientRect();
     const popoverWidth = Math.min(220, window.innerWidth - insets.left - insets.right - pad * 2);
+    const popoverHeight = popoverRect.height || 190;
     const minLeft = insets.left + pad;
     const maxLeft = window.innerWidth - insets.right - pad - popoverWidth;
     const left = clamp(rect.right - popoverWidth, minLeft, Math.max(minLeft, maxLeft));
-    const maxTop = window.innerHeight - insets.bottom - pad - 190;
+    const maxTop = window.innerHeight - insets.bottom - pad - popoverHeight;
     const top = clamp(rect.bottom + 8, insets.top + pad, Math.max(insets.top + pad, maxTop));
     elements.exportFormatPopover.style.left = `${left}px`;
     elements.exportFormatPopover.style.top = `${top}px`;
@@ -415,9 +417,11 @@ function setExportPopoverOpen(isOpen, { trigger = null, source = null, focusFirs
     activeExportSource = source;
     if (trigger) {
         trigger.setAttribute("aria-expanded", "true");
-        positionExportPopover(trigger);
     }
     elements.exportFormatPopover.hidden = false;
+    if (trigger) {
+        positionExportPopover(trigger);
+    }
     if (focusFirst && exportOptionButtons.length > 0) {
         exportOptionButtons[0].focus();
     }
@@ -758,6 +762,7 @@ function selectImagePosition(event) {
 elements.chooseImageBtn.addEventListener("click", () => elements.imageUploadInput.click());
 elements.imageUploadInput.addEventListener("change", event => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (file) handleSelectedFile(file);
 });
 elements.clearImageBtn.addEventListener("click", clearLoadedImage);
@@ -1234,6 +1239,7 @@ const shadingViewer = objViewerCanvas
 chooseObjBtn?.addEventListener("click", () => objUploadInput?.click());
 objUploadInput?.addEventListener("change", async event => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file || !shadingViewer) return;
     try {
         await shadingViewer.loadObjFile(file);
@@ -1242,6 +1248,8 @@ objUploadInput?.addEventListener("change", async event => {
         showStatusNotice(t("ref.loadError"), { isError: true });
     }
 });
+
+window.addEventListener("pagehide", () => shadingViewer?.dispose(), { once: true });
 
 // ==========================================
 // INITIALIZE APPLICATION
