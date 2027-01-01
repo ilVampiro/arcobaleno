@@ -1045,6 +1045,116 @@ input[type="range"] {
     }
 }
 
+.ref-viewport-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.ref-stage-card.is-dragover .obj-viewer-canvas {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.light-joystick {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: rgba(16, 15, 21, 0.78);
+    border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+    backdrop-filter: blur(6px);
+    cursor: grab;
+    touch-action: none;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+
+.light-joystick:active {
+    cursor: grabbing;
+}
+
+.joystick-ring {
+    position: absolute;
+    inset: 14px;
+    border-radius: 50%;
+    border: 1px dashed rgba(208, 188, 255, 0.28);
+    pointer-events: none;
+}
+
+.joystick-arrow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2px;
+    height: 24%;
+    background: var(--accent);
+    transform-origin: center bottom;
+    opacity: 0.75;
+    pointer-events: none;
+}
+
+.joystick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff5ee;
+    border: 2px solid var(--accent);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    box-shadow: 0 0 8px rgba(255, 245, 238, 0.65);
+}
+
+.ref-preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ref-select-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.ref-select-row select {
+    background: var(--surface-lowest);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font: inherit;
+}
+
+.ref-toggle-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.ref-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.ref-toggle input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
 /* FLOATING INSPECTOR (PURE COLOR CIRCLE FAB) */
 
 .floating-inspector {
