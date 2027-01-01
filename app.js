@@ -1089,6 +1089,7 @@ function updateColor(hex) {
     updateTonalScale(normalizedHex);
     updateHarmonies(normalizedHex);
     updateAnalysis(rgb, normalizedHex);
+    shadingViewer?.setPaletteColor(normalizedHex);
 
     return true;
 }
@@ -1210,6 +1211,7 @@ document.querySelectorAll("[data-copy]").forEach(button => {
 // 3D SHADING REFERENCE VIEWER
 // ==========================================
 
+const refStageCard = document.getElementById("refStageCard");
 const objViewerCanvas = document.getElementById("objViewerCanvas");
 const objUploadInput = document.getElementById("objUploadInput");
 const chooseObjBtn = document.getElementById("chooseObjBtn");
@@ -1222,24 +1224,38 @@ const shadingViewer = objViewerCanvas
         yawOutput: document.getElementById("objYawValue"),
         pitchSlider: document.getElementById("objPitchSlider"),
         pitchOutput: document.getElementById("objPitchValue"),
+        zoomSlider: document.getElementById("objZoomSlider"),
+        zoomOutput: document.getElementById("objZoomValue"),
         azimuthSlider: document.getElementById("lightAzimuthSlider"),
         azimuthOutput: document.getElementById("lightAzimuthValue"),
         elevationSlider: document.getElementById("lightElevationSlider"),
         elevationOutput: document.getElementById("lightElevationValue"),
         shadowSizeSlider: document.getElementById("shadowSizeSlider"),
         shadowSizeOutput: document.getElementById("shadowSizeValue"),
+        fillSlider: document.getElementById("fillLightSlider"),
+        fillOutput: document.getElementById("fillLightValue"),
+        materialSelect: document.getElementById("objMaterialSelect"),
+        paletteTintToggle: document.getElementById("objPaletteTintToggle"),
+        valueCheckToggle: document.getElementById("objValueCheckToggle"),
+        contactShadowToggle: document.getElementById("objContactShadowToggle"),
+        turntableToggle: document.getElementById("objTurntableToggle"),
+        lightPresetButtons: Array.from(document.querySelectorAll("[data-light-preset]")),
+        cameraPresetButtons: Array.from(document.querySelectorAll("[data-camera-preset]")),
+        joystickPad: document.getElementById("lightJoystickPad"),
+        joystickKnob: document.getElementById("lightJoystickKnob"),
+        joystickArrow: document.getElementById("lightJoystickArrow"),
         resetBtn: resetObjBtn,
+        fitBtn: document.getElementById("fitObjBtn"),
+        snapshotBtn: document.getElementById("snapshotObjBtn"),
         statusEl: document.getElementById("objModelStatus"),
+        getActiveColor: () => currentHex,
         onStatus(name, triCount) {
             showStatusNotice(t("ref.loadedObj", { name, count: triCount }));
         }
     })
     : null;
 
-chooseObjBtn?.addEventListener("click", () => objUploadInput?.click());
-objUploadInput?.addEventListener("change", async event => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+async function handleObjFile(file) {
     if (!file || !shadingViewer) return;
     try {
         await shadingViewer.loadObjFile(file);
@@ -1247,6 +1263,31 @@ objUploadInput?.addEventListener("change", async event => {
         console.error("OBJ load failed:", err);
         showStatusNotice(t("ref.loadError"), { isError: true });
     }
+}
+
+chooseObjBtn?.addEventListener("click", () => objUploadInput?.click());
+objUploadInput?.addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    await handleObjFile(file);
+});
+
+refStageCard?.addEventListener("dragover", event => {
+    event.preventDefault();
+    refStageCard.classList.add("is-dragover");
+});
+
+refStageCard?.addEventListener("dragleave", event => {
+    if (!refStageCard.contains(event.relatedTarget)) {
+        refStageCard.classList.remove("is-dragover");
+    }
+});
+
+refStageCard?.addEventListener("drop", async event => {
+    event.preventDefault();
+    refStageCard.classList.remove("is-dragover");
+    const file = event.dataTransfer?.files?.[0];
+    if (file) await handleObjFile(file);
 });
 
 window.addEventListener("pagehide", () => shadingViewer?.dispose(), { once: true });
